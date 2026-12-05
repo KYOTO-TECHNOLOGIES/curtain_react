@@ -7,11 +7,64 @@ export interface SurfaceTypeOption {
 
 const STORAGE_KEY = 'curtain.customSurfaceTypes';
 
-const BUILT_IN: SurfaceTypeOption[] = [
-  { value: 'window', label: 'Window' },
-  { value: 'wall', label: 'Wall' },
-  { value: 'door', label: 'Door' },
+export const DEFAULT_SURFACE_TYPE = 'window_curtain_path';
+export const DEFAULT_OPENING_DIRECTION = 'one_way';
+
+export const AREA_TYPE_SUGGESTIONS = [
+  'Master Bedroom',
+  'Living Room',
+  'Kitchen',
+  'Bathroom',
+  'Office',
 ];
+
+export const SURFACE_TYPE_OPTIONS: SurfaceTypeOption[] = [
+  { value: 'window_curtain_path', label: 'Window (Curtain Path)' },
+  { value: 'wall_to_wall_track', label: 'Wall-to-Wall Track' },
+  { value: 'bay_window', label: 'Bay Window' },
+  { value: 'sliding_door', label: 'Sliding Door' },
+];
+
+export const OPENING_DIRECTION_OPTIONS: SurfaceTypeOption[] = [
+  { value: 'one_way', label: '1 Way (One-way draw)' },
+  { value: 'two_way', label: '2 Way (Split draw)' },
+];
+
+const VALID_SURFACE_TYPES = new Set(SURFACE_TYPE_OPTIONS.map((option) => option.value));
+
+const LEGACY_SURFACE_TYPE_MAP: Record<string, string> = {
+  window: 'window_curtain_path',
+  wall: 'wall_to_wall_track',
+  door: 'sliding_door',
+  other: 'window_curtain_path',
+};
+
+/** Maps UI/legacy surface types to valid backend DRF choice values. */
+export function normalizeSurfaceTypeForApi(value: string | null | undefined): string {
+  const clean = (value || '').trim().toLowerCase();
+  if (VALID_SURFACE_TYPES.has(clean)) return clean;
+  return LEGACY_SURFACE_TYPE_MAP[clean] || DEFAULT_SURFACE_TYPE;
+}
+
+/** Maps UI/legacy opening directions to valid backend DRF choice values ('one_way' | 'two_way'). */
+export function normalizeOpeningDirectionForApi(value: string | null | undefined): 'one_way' | 'two_way' {
+  const clean = (value || '').trim().toLowerCase();
+  if (clean === 'two_way' || clean === 'center_open') return 'two_way';
+  return 'one_way';
+}
+
+/** Human-readable label for a surface_type choice or custom slug. */
+export function formatSurfaceTypeLabel(value: string | null | undefined): string {
+  const clean = (value || '').trim();
+  if (!clean) return 'Window (Curtain Path)';
+  const found = SURFACE_TYPE_OPTIONS.find((option) => option.value === clean.toLowerCase());
+  if (found) return found.label;
+  return clean
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+const BUILT_IN: SurfaceTypeOption[] = SURFACE_TYPE_OPTIONS;
 
 const slug = (label: string) => label.trim().toLowerCase().replace(/\s+/g, '_');
 

@@ -308,6 +308,7 @@ interface AssigneeCardProps {
   users: Array<{ id: number | string; full_name?: string; email?: string; role?: any }>;
   fallbackName?: string;
   fallbackEmail?: string;
+  showAttentionDot?: boolean;
   options: StaffAssignmentOption[];
   onChange: (value: string) => void;
 }
@@ -319,6 +320,7 @@ export function AssigneeCard({
   users,
   fallbackName,
   fallbackEmail,
+  showAttentionDot = false,
   options,
   onChange,
 }: AssigneeCardProps) {
@@ -362,7 +364,16 @@ export function AssigneeCard({
                 {getInitials(name)}
               </span>
               <span className="ad-assignee__copy">
-                <span className="ad-assignee__name ad-ellipsis" title={name}>{name}</span>
+                <span className="ad-assignee__name-row">
+                  <span className="ad-assignee__name ad-ellipsis" title={name}>{name}</span>
+                  {showAttentionDot && (
+                    <span
+                      className="ad-assignee-dot"
+                      title="Scheduled for today — awaiting status update"
+                      aria-label="Scheduled for today, awaiting status update"
+                    />
+                  )}
+                </span>
                 {email && <span className="ad-assignee__email ad-ellipsis" title={email}>{email}</span>}
               </span>
               {role && (

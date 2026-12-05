@@ -55,9 +55,16 @@ interface AddSurfaceModalProps {
 
 function typeIcon(type: string, size = 16) {
   switch (type.toLowerCase()) {
-    case 'window': return <AppWindow size={size} aria-hidden="true" />;
-    case 'door': return <DoorOpen size={size} aria-hidden="true" />;
-    case 'wall': return <BrickWall size={size} aria-hidden="true" />;
+    case 'window':
+    case 'window_curtain_path':
+    case 'bay_window':
+      return <AppWindow size={size} aria-hidden="true" />;
+    case 'door':
+    case 'sliding_door':
+      return <DoorOpen size={size} aria-hidden="true" />;
+    case 'wall':
+    case 'wall_to_wall_track':
+      return <BrickWall size={size} aria-hidden="true" />;
     default: return <Square size={size} aria-hidden="true" />;
   }
 }
@@ -296,7 +303,7 @@ export default function AddSurfaceModal({
 
   const removeType = (value: string) => {
     onRemoveType?.(value);
-    if (type === value) onTypeChange('window');
+    if (type === value) onTypeChange('window_curtain_path');
   };
   const id = useId();
   const previewRef = useRef<HTMLElement>(null);
@@ -559,13 +566,13 @@ export default function AddSurfaceModal({
                 y2={(92 - displayHeight) / 2 + 5}
                 className="surface-preview-rail"
               />
-              {currentType === 'window' && (
+              {(currentType === 'window' || currentType === 'window_curtain_path' || currentType === 'bay_window') && (
                 <>
                   <line x1="46" y1={(92 - displayHeight) / 2 + 6} x2="46" y2={(92 + displayHeight) / 2 - 3} className="surface-preview-frame" />
                   <line x1={(92 - displayWidth) / 2 + 3} y1="46" x2={(92 + displayWidth) / 2 - 3} y2="46" className="surface-preview-frame" />
                 </>
               )}
-              {currentType === 'door' && (
+              {(currentType === 'door' || currentType === 'sliding_door') && (
                 <circle cx={(92 + displayWidth) / 2 - 8} cy="47" r="2" className="surface-preview-handle" />
               )}
             </>

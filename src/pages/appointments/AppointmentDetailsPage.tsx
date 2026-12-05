@@ -14,7 +14,7 @@ import {
   OverviewCard,
 } from '../../components/appointments/detail/DetailCards';
 import { DetailError, DetailSkeleton, EditBar } from '../../components/appointments/detail/DetailStates';
-import { hasValue } from '../../components/appointments/detail/helpers';
+import { hasValue, needsTodayStatusAttention } from '../../components/appointments/detail/helpers';
 import type { AppointmentFormState } from '../../components/appointments/detail/types';
 import type { AppointmentDetail, User } from '../../types';
 import { isAssignableStaff } from '../../types';
@@ -67,6 +67,8 @@ export default function AppointmentDetailsPage() {
   const [isCancelling, setIsCancelling] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [showRescheduleModal, setShowRescheduleModal] = useState(false);
+  const [rescheduleReason, setRescheduleReason] = useState('');
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['appointment-detail', id],
@@ -143,7 +145,15 @@ export default function AppointmentDetailsPage() {
     }
   };
 
-  const handleSave = async () => {
+  const isReschedulingEdit = () => {
+    if (!appointment || !formState || appointment.status === 'cancelled') return false;
+    return (
+      formState.appointment_date !== (appointment.appointment_date || '') ||
+      formState.appointment_time.slice(0, 5) !== (appointment.appointment_time || '').slice(0, 5)
+    );
+  };
+
+  const executeSave = async (rescheduleReasonText?: string) => {
     if (!appointment || !formState) return;
 
     const customerFirstName = formState.customer_first_name.trim();
@@ -152,6 +162,12 @@ export default function AppointmentDetailsPage() {
 
     if (!customerFirstName || !customerLastName || !customerPhone) {
       showToast('Customer first name, last name, and phone are required.', 'error');
+      return;
+    }
+
+    const rescheduling = isReschedulingEdit();
+    if (rescheduling && !rescheduleReasonText) {
+      showToast('Please provide a reason for rescheduling.', 'error');
       return;
     }
 
@@ -169,10 +185,12 @@ export default function AppointmentDetailsPage() {
         customer_source: formState.source.trim() || undefined,
         // Status is system-driven: only flip to 'rescheduled' when date/time changed.
         // Otherwise omit it so an edit never overwrites the current status.
-        ...(appointment.status !== 'cancelled' &&
-          (formState.appointment_date !== (appointment.appointment_date || '') ||
-            formState.appointment_time.slice(0, 5) !== (appointment.appointment_time || '').slice(0, 5))
-          ? { status: 'rescheduled' as const }
+        ...(rescheduling
+          ? {
+              status: 'rescheduled' as const,
+              reschedule_reason: rescheduleReasonText,
+              reason: rescheduleReasonText,
+            }
           : {}),
         assigned_to: formState.assigned_to ? Number(formState.assigned_to) : undefined,
         assignee: formState.assigned_to ? Number(formState.assigned_to) : undefined,
@@ -200,6 +218,7 @@ export default function AppointmentDetailsPage() {
       queryClient.invalidateQueries({ queryKey: ['appointments_stats'] });
 
       setFormState(buildFormState(updatedAppointment));
+      setShowRescheduleModal(false);
       setIsEditing(false);
       showToast('Appointment updated successfully', 'success');
     } catch (saveError: any) {
@@ -207,6 +226,36 @@ export default function AppointmentDetailsPage() {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleSave = async () => {
+    if (!appointment || !formState) return;
+
+    const customerFirstName = formState.customer_first_name.trim();
+    const customerLastName = formState.customer_last_name.trim();
+    const customerPhone = formState.customer_phone.trim();
+
+    if (!customerFirstName || !customerLastName || !customerPhone) {
+      showToast('Customer first name, last name, and phone are required.', 'error');
+      return;
+    }
+
+    if (isReschedulingEdit()) {
+      setRescheduleReason('');
+      setShowRescheduleModal(true);
+      return;
+    }
+
+    await executeSave();
+  };
+
+  const confirmRescheduleAppointment = async () => {
+    const reason = rescheduleReason.trim();
+    if (!reason) {
+      showToast('Please provide a reason for rescheduling.', 'error');
+      return;
+    }
+    await executeSave(reason);
   };
 
   /* ── Presentation-only state ──────────────────────────────────────── */
@@ -330,6 +379,7 @@ export default function AppointmentDetailsPage() {
                 fallbackEmail={
                   (appointment as any).assigned_to_username ?? (appointment as any).assignee_username ?? undefined
                 }
+                showAttentionDot={needsTodayStatusAttention(appointment)}
                 options={staffOptions}
                 onChange={(value) => updateField('assigned_to', value)}
               />
@@ -372,6 +422,43 @@ export default function AppointmentDetailsPage() {
               className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-60"
             >
               {isCancelling ? 'Cancelling...' : 'Cancel Appointment'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={showRescheduleModal}
+        onClose={() => !isSaving && setShowRescheduleModal(false)}
+        title="Reschedule Appointment"
+      >
+        <div className="space-y-4">
+          <p className="text-gray-600">Please tell us why this appointment is being rescheduled.</p>
+          <textarea
+            value={rescheduleReason}
+            onChange={(e) => setRescheduleReason(e.target.value)}
+            rows={4}
+            maxLength={500}
+            placeholder="Reason for rescheduling"
+            aria-label="Reschedule reason"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+          />
+          <div className="flex gap-3 justify-end">
+            <button
+              type="button"
+              onClick={() => setShowRescheduleModal(false)}
+              disabled={isSaving}
+              className="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300"
+            >
+              Keep Current Schedule
+            </button>
+            <button
+              type="button"
+              onClick={confirmRescheduleAppointment}
+              disabled={isSaving || !rescheduleReason.trim()}
+              className="px-4 py-2 bg-[#2F5D8F] text-white rounded-lg hover:bg-[#2A5483] disabled:opacity-60"
+            >
+              {isSaving ? 'Rescheduling...' : 'Reschedule Appointment'}
             </button>
           </div>
         </div>

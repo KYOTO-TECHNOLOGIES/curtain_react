@@ -142,6 +142,7 @@ export default function AppointmentsPage() {
   const [rescheduleTarget, setRescheduleTarget] = useState<AppointmentListItem | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleTime, setRescheduleTime] = useState('');
+  const [rescheduleReason, setRescheduleReason] = useState('');
   const [rescheduling, setRescheduling] = useState(false);
   const [rescheduleConfirmOpen, setRescheduleConfirmOpen] = useState(false);
 
@@ -205,28 +206,42 @@ export default function AppointmentsPage() {
     setRescheduleTarget(a);
     setRescheduleDate(a.appointment_date || '');
     setRescheduleTime(a.appointment_time ? a.appointment_time.slice(0, 5) : '');
+    setRescheduleReason('');
     setRescheduleOpen(true);
   };
 
   // Show confirm dialog before rescheduling
   const handleRescheduleConfirm = () => {
     if (!rescheduleTarget || !rescheduleDate || !rescheduleTime) return;
+    if (!rescheduleReason.trim()) {
+      showToast('Please provide a reason for rescheduling.', 'error');
+      return;
+    }
     setRescheduleConfirmOpen(true);
   };
 
   const handleReschedule = async () => {
+    const trimmedReason = rescheduleReason.trim();
     if (!rescheduleTarget || !rescheduleDate || !rescheduleTime) return;
+    if (!trimmedReason) {
+      showToast('Please provide a reason for rescheduling.', 'error');
+      return;
+    }
     setRescheduling(true);
     try {
       await appointmentsApi.reschedule(rescheduleTarget.id, {
         appointment_date: rescheduleDate,
         appointment_time: rescheduleTime,
+        reschedule_reason: trimmedReason,
+        reason: trimmedReason,
       });
       showToast('Appointment rescheduled successfully', 'success');
       setRecentlyUpdatedId(rescheduleTarget.id);
       setTimeout(() => setRecentlyUpdatedId(null), 1500);
       setRescheduleConfirmOpen(false);
       setRescheduleOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['appointments'] });
+      queryClient.invalidateQueries({ queryKey: ['appointment-detail', String(rescheduleTarget.id)] });
       load();
     } catch (err: any) {
       showToast(err?.response?.data?.detail || 'Failed to reschedule appointment', 'error');
@@ -526,9 +541,11 @@ export default function AppointmentsPage() {
         appointment={rescheduleTarget}
         date={rescheduleDate}
         time={rescheduleTime}
+        reason={rescheduleReason}
         isSubmitting={rescheduling}
         onDateChange={setRescheduleDate}
         onTimeChange={setRescheduleTime}
+        onReasonChange={setRescheduleReason}
         onReschedule={handleRescheduleConfirm}
       />
 
@@ -544,6 +561,11 @@ export default function AppointmentsPage() {
                 <strong>{rescheduleDate ? new Date(`${rescheduleDate}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}</strong>{' '}
                 at <strong>{rescheduleTime}</strong>.
               </p>
+              {rescheduleReason.trim() && (
+                <p className="text-xs text-blue-700 mt-2">
+                  <strong>Reason:</strong> {rescheduleReason.trim()}
+                </p>
+              )}
             </div>
           </div>
           <div className="flex gap-3">
@@ -557,7 +579,7 @@ export default function AppointmentsPage() {
             <button
               type="button"
               onClick={handleReschedule}
-              disabled={rescheduling}
+              disabled={rescheduling || !rescheduleReason.trim()}
               className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#2F5D8F] text-white font-semibold text-sm hover:bg-[#2A5483] transition-colors disabled:opacity-60"
             >
               {rescheduling ? <Loader2 className="w-4 h-4 animate-spin" /> : <CalendarClock className="w-4 h-4" />}

@@ -189,6 +189,49 @@
   color: var(--reschedule-brand);
 }
 
+.reschedule-modal-field--reason {
+  grid-column: 1 / -1;
+}
+
+.reschedule-modal-required {
+  color: #EF4444;
+}
+
+.reschedule-modal-textarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 12px 14px;
+  border: 1px solid var(--reschedule-border);
+  border-radius: 12px;
+  outline: 0;
+  background: #FFFFFF;
+  color: var(--reschedule-ink);
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.45;
+  resize: vertical;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.reschedule-modal-textarea::placeholder {
+  color: var(--reschedule-slate-400);
+}
+
+.reschedule-modal-textarea:hover:not(:disabled) {
+  border-color: #CBD5E1;
+}
+
+.reschedule-modal-textarea:focus {
+  border-color: var(--reschedule-brand);
+  box-shadow: 0 0 0 3px rgba(47, 93, 143, 0.15);
+}
+
+.reschedule-modal-textarea:disabled {
+  background: #F8FAFC;
+  color: var(--reschedule-slate-400);
+  cursor: not-allowed;
+}
+
 .reschedule-modal-time-control {
   position: relative;
   display: flex;

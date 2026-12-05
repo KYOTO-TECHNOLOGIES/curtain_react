@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarDays,
   ChevronRight,
@@ -40,7 +40,14 @@ import {
 } from './components/QuotationBuilderComponents';
 import AddAreaModal from './components/AddAreaModal';
 import AddSurfaceModal from './components/AddSurfaceModal';
-import { useSurfaceTypes } from './hooks/useSurfaceTypes';
+import {
+  AREA_TYPE_SUGGESTIONS,
+  DEFAULT_OPENING_DIRECTION,
+  DEFAULT_SURFACE_TYPE,
+  normalizeOpeningDirectionForApi,
+  normalizeSurfaceTypeForApi,
+  useSurfaceTypes,
+} from './hooks/useSurfaceTypes';
 import QuotationHeader from './components/QuotationHeader';
 import { VAT_RATE, formatAED, resolveOtherCharges, toNum } from './utils/pricing';
 import './QuotationBuilderPage.css';
@@ -88,6 +95,7 @@ function getValidityMessage(value: string) {
 export default function QuotationBuilderPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const { showToast } = useToast();
 
   const appointmentParam = searchParams.get('appointment') || '';
@@ -118,10 +126,10 @@ export default function QuotationBuilderPage() {
   const [newAreaData, setNewAreaData] = useState({ type: '', display_name: '' });
   const [newSurfaceData, setNewSurfaceData] = useState({
     surface_name: '',
-    surface_type: 'window',
+    surface_type: DEFAULT_SURFACE_TYPE,
     width_cm: '',
     height_cm: '',
-    opening_direction: 'left_to_right',
+    opening_direction: DEFAULT_OPENING_DIRECTION,
     special_requirements: '',
   });
   const [isSaving, setIsSaving] = useState(false);
@@ -160,18 +168,6 @@ export default function QuotationBuilderPage() {
     queryFn: () => catalogApi.items(),
   });
 
-  const { data: motorsRes } = useQuery({
-    queryKey: ['motors', quotationSettings.work_type],
-    queryFn: () => catalogApi.motors({ work_type: quotationSettings.work_type }),
-    enabled: !!quotationSettings.work_type,
-  });
-
-  const { data: chargesRes } = useQuery({
-    queryKey: ['charges', quotationSettings.work_type],
-    queryFn: () => catalogApi.charges({ work_type: quotationSettings.work_type }),
-    enabled: !!quotationSettings.work_type,
-  });
-
   const { data: quotationsRes } = useQuery({
     queryKey: ['quotations', 'for-duplicate-check'],
     queryFn: () => quotationsApi.list(),
@@ -186,13 +182,36 @@ export default function QuotationBuilderPage() {
     return [];
   };
 
-  const fabricTypes = toArray<FabricType>(fabricTypesRes);
+  const allFabricTypes = toArray<FabricType>(fabricTypesRes);
   const models = toArray<CatalogModel>(modelsRes);
   const items = toArray<CatalogItem>(itemsRes);
-  const motors = toArray<MotorType>(motorsRes);
   const workTypes = toArray<WorkType>(workTypesRes);
-  const includedCharges = toArray<ChargeTemplate>(chargesRes);
   const selectedWorkType = workTypes.find((workType) => workType.id === quotationSettings.work_type) || workTypes[0];
+  const activeWorkTypeId = selectedWorkType?.id ?? quotationSettings.work_type;
+
+  const { data: motorsRes } = useQuery({
+    queryKey: ['motors', activeWorkTypeId],
+    queryFn: () => catalogApi.motors({ work_type: activeWorkTypeId }),
+    enabled: !!activeWorkTypeId,
+  });
+
+  const { data: chargesRes } = useQuery({
+    queryKey: ['charges', activeWorkTypeId],
+    queryFn: () => catalogApi.charges({ work_type: activeWorkTypeId }),
+    enabled: !!activeWorkTypeId,
+  });
+
+  const motors = toArray<MotorType>(motorsRes);
+  const includedCharges = toArray<ChargeTemplate>(chargesRes);
+  const getFabricWorkTypeId = (ft: FabricType): number => {
+    const raw = typeof ft.work_type === 'object' && ft.work_type !== null
+      ? (ft.work_type as any).id
+      : ft.work_type;
+    return Number(raw) || 0;
+  };
+  const fabricTypes = selectedWorkType
+    ? allFabricTypes.filter((ft) => getFabricWorkTypeId(ft) === Number(selectedWorkType.id))
+    : allFabricTypes;
   const workTypeFeatures = selectedWorkType ? normalizeFeatures(selectedWorkType.features) : undefined;
   const isB2B = quotationSettings.quote_type === 'b2b';
   const alexaChargeTemplate = includedCharges.find((charge) => charge.kind === 'alexa');
@@ -276,6 +295,7 @@ export default function QuotationBuilderPage() {
     };
 
     setAreas([...areas, newArea]);
+    setExpandedAreaId(newArea.tempId);
     setNewAreaData({ type: '', display_name: '' });
     setShowAddAreaModal(false);
     showToast('Area added successfully', 'success');
@@ -343,10 +363,10 @@ export default function QuotationBuilderPage() {
 
     setNewSurfaceData({
       surface_name: '',
-      surface_type: 'window',
+      surface_type: DEFAULT_SURFACE_TYPE,
       width_cm: '',
       height_cm: '',
-      opening_direction: 'left_to_right',
+      opening_direction: DEFAULT_OPENING_DIRECTION,
       special_requirements: '',
     });
     setShowAddSurfaceModal(false);
@@ -439,6 +459,79 @@ export default function QuotationBuilderPage() {
       }),
     }));
 
+  const handleWorkTypeChange = (nextWorkTypeId: number) => {
+    const nextWorkType = workTypes.find((wt) => wt.id === nextWorkTypeId);
+    const nextFeatures = nextWorkType ? normalizeFeatures(nextWorkType.features) : undefined;
+    const nextFabricTypes = allFabricTypes.filter(
+      (ft) => getFabricWorkTypeId(ft) === Number(nextWorkTypeId)
+    );
+    const defaultFabricId = nextFabricTypes[0]?.id || 0;
+    const defaultModels = models.filter(
+      (m: any) => Number(m.fabric_type?.id ?? m.fabric_type ?? m.fabric_type_id ?? 0) === Number(defaultFabricId)
+    );
+    const defaultModelId = defaultModels[0]?.id || 0;
+    const defaultItems = items.filter(
+      (i: any) => Number(i.model?.id ?? i.model ?? i.model_id ?? 0) === Number(defaultModelId)
+    );
+    const defaultItem = defaultItems[0] as any;
+
+    setQuotationSettings((prev) => ({ ...prev, work_type: nextWorkTypeId }));
+    setSurfaceFieldErrors({});
+    setConfigurationError(null);
+
+    setAreas((prevAreas) =>
+      prevAreas.map((area) => ({
+        ...area,
+        surfaces: area.surfaces.map((surface) => {
+          const allowMotorNext = nextFeatures ? nextFeatures.motor : true;
+          const allowChargesNext = nextFeatures ? nextFeatures.charges : true;
+          const allowPelmetNext = nextFeatures ? nextFeatures.pelmet : true;
+          const allowDrawNext = nextFeatures ? nextFeatures.draw : true;
+
+          const currentFabricValid = nextFabricTypes.some(
+            (ft) => Number(ft.id) === Number(surface.spec.fabric_type)
+          );
+          const nextSpec: SurfaceSpec & { motor_quantity?: number } = {
+            ...surface.spec,
+            ...(currentFabricValid
+              ? {}
+              : {
+                  fabric_type: defaultFabricId,
+                  model: defaultModelId,
+                  catalog_item: defaultItem?.id || 0,
+                  unit_price_per_m2: defaultItem?.price_per_unit || defaultItem?.unit_price_per_m2 || '0',
+                }),
+          };
+
+          if (!allowMotorNext) {
+            nextSpec.motor_control_type = 'manual';
+            nextSpec.motor_type = null;
+            nextSpec.motor_price_per_unit = '0';
+            nextSpec.motor_quantity = 1;
+            nextSpec.smart_integration = false;
+            nextSpec.alexa_quantity = 0;
+          }
+          if (!allowChargesNext) {
+            nextSpec.smart_integration = false;
+            nextSpec.alexa_quantity = 0;
+            nextSpec.other_charges = [];
+            nextSpec.addon_label = '';
+            nextSpec.addon_amount = '0';
+          }
+          if (!allowPelmetNext) {
+            nextSpec.pelmet_enabled = false;
+          }
+
+          return {
+            ...surface,
+            opening_direction: allowDrawNext ? surface.opening_direction : 'one_way',
+            spec: nextSpec,
+          };
+        }),
+      }))
+    );
+  };
+
   const handleQuoteTypeChange = (quote_type: 'b2c' | 'b2b') => {
     if (quote_type === quotationSettings.quote_type) return;
     setQuotationSettings({ ...quotationSettings, quote_type });
@@ -513,7 +606,7 @@ export default function QuotationBuilderPage() {
         appointment: selectedAppointment?.id ?? selectedAppointmentId,
         status: 'draft',
         quote_type: quotationSettings.quote_type,
-        work_type: quotationSettings.work_type,
+        work_type: activeWorkTypeId,
         valid_until: quotationSettings.valid_until,
         discount_percentage: quotationSettings.discount_percentage,
         areas_data: areas.map((area) => ({
@@ -522,8 +615,21 @@ export default function QuotationBuilderPage() {
           sort_order: area.sort_order,
           surfaces: area.surfaces.map((surface) => {
             const spec = { ...surface.spec } as SurfaceSpec & { motor_quantity?: number };
+            const allowMotor = workTypeFeatures?.motor !== false;
+            const allowCharges = workTypeFeatures?.charges !== false;
+            const allowPelmet = workTypeFeatures?.pelmet !== false;
+            const allowDraw = workTypeFeatures?.draw !== false;
+
+            if (!allowMotor) {
+              spec.motor_control_type = 'manual';
+              spec.motor_type = null;
+              spec.motor_price_per_unit = '0';
+              spec.motor_quantity = 1;
+              spec.smart_integration = false;
+              spec.alexa_quantity = 0;
+            }
             const motorQty = Math.max(1, Number(spec.motor_quantity) || 1);
-            if (spec.motor_control_type === 'motorized' && spec.motor_type && !isB2B) {
+            if (allowMotor && spec.motor_control_type === 'motorized' && spec.motor_type && !isB2B) {
               const motor = motors.find((m) => m.id === spec.motor_type);
               if (motor) {
                 const areaM2 = (surface.width_cm * surface.height_cm) / 10000;
@@ -532,15 +638,22 @@ export default function QuotationBuilderPage() {
             }
             delete spec.motor_quantity; // UI-only; already folded into motor_price_per_unit
             // UI-only other charges are folded into the add-on fields the API stores
-            const otherCharges = resolveOtherCharges(
-              surface.spec,
-              includedCharges,
-              surface.width_cm,
-              surface.height_cm,
-              isB2B
-            );
+            const otherCharges = allowCharges
+              ? resolveOtherCharges(
+                  surface.spec,
+                  includedCharges,
+                  surface.width_cm,
+                  surface.height_cm,
+                  isB2B
+                )
+              : [];
             delete spec.other_charges;
-            if (otherCharges.length > 0) {
+            if (!allowCharges) {
+              spec.addon_label = '';
+              spec.addon_amount = '0.00';
+              spec.smart_integration = false;
+              spec.alexa_quantity = 0;
+            } else if (otherCharges.length > 0) {
               const otherTotal = otherCharges.reduce((sum, charge) => sum + charge.amount, 0);
               spec.addon_amount = (toNum(spec.addon_amount) + otherTotal).toFixed(2);
               const chargeLabels = otherCharges.map((charge) =>
@@ -552,6 +665,9 @@ export default function QuotationBuilderPage() {
                 .slice(0, 255);
             } else {
               spec.addon_amount = toNum(spec.addon_amount).toFixed(2);
+            }
+            if (!allowPelmet) {
+              spec.pelmet_enabled = false;
             }
             if (spec.motor_control_type !== 'motorized') {
               spec.smart_integration = false;
@@ -567,10 +683,10 @@ export default function QuotationBuilderPage() {
             }
             return {
               surface_name: surface.surface_name,
-              surface_type: surface.surface_type,
+              surface_type: normalizeSurfaceTypeForApi(surface.surface_type),
               width_cm: surface.width_cm,
               height_cm: surface.height_cm,
-              opening_direction: surface.opening_direction || 'one_way',
+              opening_direction: allowDraw ? normalizeOpeningDirectionForApi(surface.opening_direction) : 'one_way',
               special_requirements: surface.special_requirements,
               sort_order: surface.sort_order,
               spec,
@@ -582,13 +698,20 @@ export default function QuotationBuilderPage() {
       const res = await quotationsApi.create(payload);
 
       if (selectedAppointmentId) {
-        try {
-          if (selectedAppointment?.status !== 'cancelled') {
+        if (selectedAppointment?.status !== 'cancelled') {
+          try {
             await appointmentsApi.update(selectedAppointmentId, { status: 'quoted' as any });
+          } catch {
+            try {
+              await appointmentsApi.updateStatus(selectedAppointmentId, { status: 'quoted' });
+            } catch (statusErr) {
+              console.warn('Could not auto-update appointment status to quoted:', statusErr);
+            }
           }
-        } catch (statusErr) {
-          console.warn('Could not auto-update appointment status to quoted:', statusErr);
         }
+        queryClient.invalidateQueries({ queryKey: ['appointments'] });
+        queryClient.invalidateQueries({ queryKey: ['appointments_stats'] });
+        queryClient.invalidateQueries({ queryKey: ['appointment-detail', String(selectedAppointmentId)] });
       }
 
       showToast('Quotation created successfully', 'success');
@@ -607,6 +730,9 @@ export default function QuotationBuilderPage() {
                 const surfaceObj = areaObj?.surfaces?.[sIdx];
                 if (surfaceObj && surfErr) {
                   const errorsForSurface: Record<string, string> = {};
+                  if (surfErr.surface_type) {
+                    errorsForSurface.surface_type = Array.isArray(surfErr.surface_type) ? surfErr.surface_type.join(' ') : String(surfErr.surface_type);
+                  }
                   if (surfErr.opening_direction) {
                     errorsForSurface.opening_direction = Array.isArray(surfErr.opening_direction) ? surfErr.opening_direction.join(' ') : String(surfErr.opening_direction);
                   }
@@ -645,11 +771,16 @@ export default function QuotationBuilderPage() {
   const calculateSurfaceTotal = (spec: SurfaceSpec, widthCm: number, heightCm: number) => {
     const areaM2 = (widthCm * heightCm) / 10000;
     const pricingUnit = selectedWorkType?.pricing_unit;
+    const allowMotor = workTypeFeatures?.motor !== false;
+    const allowCharges = workTypeFeatures?.charges !== false;
+    const allowPelmet = workTypeFeatures?.pelmet !== false;
     const quantity = pricingUnit === 'flat' ? 1 : pricingUnit === 'm' ? widthCm / 100 : areaM2;
     const fabricTotal = toNum(spec.unit_price_per_m2) * quantity;
-    const controlTemplate = includedCharges.find((charge) =>
-      charge.kind === (spec.motor_control_type === 'motorized' ? 'motorized' : 'manual')
-    );
+    const controlTemplate = allowCharges
+      ? includedCharges.find((charge) =>
+          charge.kind === (allowMotor && spec.motor_control_type === 'motorized' ? 'motorized' : 'manual')
+        )
+      : undefined;
     const controlPrice = parseFloat(String(controlTemplate?.price ?? 0)) || 0;
     const controlTotal = !controlTemplate
       ? 0
@@ -659,24 +790,28 @@ export default function QuotationBuilderPage() {
           ? controlPrice * (widthCm / 100)
           : controlPrice * areaM2;
     const motorTotal =
-      spec.motor_control_type === 'motorized'
+      allowMotor && spec.motor_control_type === 'motorized'
         ? toNum(spec.motor_price_per_unit) > 0
           ? toNum(spec.motor_price_per_unit)
           : (() => {
-              const motor = motors.find((m) => m.id === spec.motor_type);
-              const motorQty = Math.max(1, Number(spec.motor_quantity) || 1);
-              return motor ? areaM2 * toNum(motor.price_per_m2) * motorQty : 0;
-            })()
+            const motor = motors.find((m) => m.id === spec.motor_type);
+            const motorQty = Math.max(1, Number(spec.motor_quantity) || 1);
+            return motor ? areaM2 * toNum(motor.price_per_m2) * motorQty : 0;
+          })()
         : 0;
-    const alexaTotal = spec.smart_integration
-      ? toNum(spec.alexa_unit_price) * toNum(spec.alexa_quantity)
+    const alexaTotal =
+      allowCharges && allowMotor && spec.motor_control_type === 'motorized' && spec.smart_integration
+        ? toNum(spec.alexa_unit_price) * toNum(spec.alexa_quantity)
+        : 0;
+    const pelmetTotal =
+      allowPelmet && spec.pelmet_enabled
+        ? toNum(spec.pelmet_price_per_metre) * (toNum(spec.pelmet_width_cm) / 100)
+        : 0;
+    const addonTotal = allowCharges ? toNum(spec.addon_amount) : 0;
+    const otherChargesTotal = allowCharges
+      ? resolveOtherCharges(spec, includedCharges, widthCm, heightCm, isB2B)
+          .reduce((sum, charge) => sum + charge.amount, 0)
       : 0;
-    const pelmetTotal = spec.pelmet_enabled
-      ? toNum(spec.pelmet_price_per_metre) * (toNum(spec.pelmet_width_cm) / 100)
-      : 0;
-    const addonTotal = toNum(spec.addon_amount);
-    const otherChargesTotal = resolveOtherCharges(spec, includedCharges, widthCm, heightCm, isB2B)
-      .reduce((sum, charge) => sum + charge.amount, 0);
 
     return (fabricTotal + controlTotal + motorTotal + alexaTotal + pelmetTotal + addonTotal + otherChargesTotal).toFixed(2);
   };
@@ -726,258 +861,293 @@ export default function QuotationBuilderPage() {
           ]}
         />
 
-      <section className="qb-card qb-general-card">
-        <header className="qb-card-header">
-          <span className="qb-card-icon qb-card-icon--brand"><Info size={18} /></span>
-          <div className="qb-card-heading">
-            <h2>General Information</h2>
-            <p className="qb-card-subtitle">Appointment, customer and commercial terms</p>
-          </div>
-        </header>
-
-        <div className="qb-general-grid">
-          <div className="qb-general-column">
-            <div className="qb-field">
-              <div className="relative">
-                {appointmentsLoading ? (
-                  <div className="qb-appointment-loading flex items-center justify-center py-3 bg-slate-50 border border-slate-100 rounded-xl">
-                    <Loader2 className="w-5 h-5 animate-spin text-[#5442f6]" />
-                  </div>
-                ) : (
-                  <AppointmentPicker
-                    id="quotation-appointment"
-                    value={selectedAppointmentId}
-                    appointments={pickerAppointments}
-                    onChange={(e) => setSelectedAppointmentId(e.target.value)}
-                  />
-                )}
-              </div>
+        <section className="qb-card qb-general-card">
+          <header className="qb-card-header">
+            <span className="qb-card-icon qb-card-icon--brand"><Info size={18} /></span>
+            <div className="qb-card-heading">
+              <h2>General Information</h2>
+              <p className="qb-card-subtitle">Appointment, customer and commercial terms</p>
             </div>
+          </header>
 
-            {selectedAlreadyQuoted && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-start gap-2" role="alert">
-                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-                <span>A quotation already exists for this appointment. Choose a different appointment.</span>
-              </div>
-            )}
-
-            {selectedAppointmentId && (
-              <CustomerSummary
-                customerName={selectedCustomerName}
-                customerEmail={selectedCustomerEmail}
-                customerPhone={selectedCustomerPhone}
-                isLoading={selectedAppointmentLoading}
-              />
-            )}
-          </div>
-
-          <div className="qb-general-column">
-            <div className="qb-field">
-              <label id="quotation-work-type-label" className="qb-field-label block text-[15px] font-bold text-slate-700 mb-2">
-                Work Type
-              </label>
-              <SelectMenu
-                id="quotation-work-type"
-                value={String(selectedWorkType?.id || quotationSettings.work_type)}
-                options={workTypes.map((wt) => ({
-                  value: String(wt.id),
-                  label: wt.name,
-                  suffix: `#${wt.id}`,
-                }))}
-                onChange={(val) => {
-                  setQuotationSettings({ ...quotationSettings, work_type: Number(val) });
-                  setSurfaceFieldErrors({});
-                  setConfigurationError(null);
-                }}
-                ariaLabel="Work Type"
-                ariaLabelledBy="quotation-work-type-label"
-              />
-            </div>
-            <div className="qb-field">
-              <span className="qb-field-label block text-[15px] font-bold text-slate-700 mb-2">Quotation Type</span>
-              <QuotationTypeCards
-                value={quotationSettings.quote_type}
-                onChange={handleQuoteTypeChange}
-              />
-              <p className={`qb-type-hint${isB2B ? ' is-b2b' : ''}`}>
-                {isB2B
-                  ? 'Business pricing — unit, motor, Alexa, pelmet and other charge prices can be edited per surface.'
-                  : 'Retail pricing — catalog rates are applied automatically.'}
-              </p>
-            </div>
-
-            <div className="qb-date-discount-grid">
+          <div className="qb-general-grid">
+            <div className="qb-general-column">
               <div className="qb-field">
-                <label htmlFor="quotation-valid-until" className="qb-field-label block text-[15px] font-bold text-slate-700 mb-2">
-                  Valid Until <span className="text-[#ef4444]">*</span>
-                </label>
-                <DatePicker
-                  id="quotation-valid-until"
-                  value={quotationSettings.valid_until}
-                  onChange={(event) => setQuotationSettings({ ...quotationSettings, valid_until: event.target.value })}
-                  className="w-full"
-                />
-                {validityMessage && (
-                  <p className={`qb-validity-hint is-${validityMessage.variant}`}>
-                    <CalendarDays size={14} aria-hidden="true" />
-                    {validityMessage.text}
-                  </p>
-                )}
-              </div>
-              <div className="qb-field">
-                <label htmlFor="quotation-discount" className="qb-field-label qb-field-label--optional block text-[15px] font-bold text-slate-700 mb-2">
-                  <span>Discount (%)</span>
-                  <span className="qb-optional-tag">Optional</span>
-                </label>
-                <div className={`qb-discount-control${discountError ? ' has-error' : ''}`}>
-                  <input
-                    id="quotation-discount"
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    value={discountInput}
-                    onChange={(e) => handleDiscountChange(e.target.value)}
-                    onBlur={handleDiscountBlur}
-                    aria-invalid={!!discountError}
-                    aria-describedby="quotation-discount-hint"
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:border-[#5442f6] focus:ring-2 focus:ring-[#5442f6]/20 transition-all font-medium text-slate-700"
-                  />
-                  <span className="qb-discount-suffix">%</span>
+                <div className="relative">
+                  {appointmentsLoading ? (
+                    <div className="qb-appointment-loading flex items-center justify-center py-3 bg-slate-50 border border-slate-100 rounded-xl">
+                      <Loader2 className="w-5 h-5 animate-spin text-[#5442f6]" />
+                    </div>
+                  ) : (
+                    <AppointmentPicker
+                      id="quotation-appointment"
+                      value={selectedAppointmentId}
+                      appointments={pickerAppointments}
+                      onChange={(e) => setSelectedAppointmentId(e.target.value)}
+                    />
+                  )}
                 </div>
-                <p
-                  id="quotation-discount-hint"
-                  className={`qb-discount-hint${discountError ? ' is-error' : effectiveDiscount > 0 ? ' is-active' : ''}`}
-                >
-                  {discountError
-                    ? discountError
-                    : effectiveDiscount > 0
-                      ? quotationSubtotal > 0
-                        ? `− AED ${formatAED(quotationDiscountAmount)} off the subtotal`
-                        : `${effectiveDiscount}% will apply to the subtotal`
-                      : 'No discount applied'}
+              </div>
+
+              {selectedAlreadyQuoted && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-start gap-2" role="alert">
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span>A quotation already exists for this appointment. Choose a different appointment.</span>
+                </div>
+              )}
+
+              {selectedAppointmentId && (
+                <CustomerSummary
+                  customerName={selectedCustomerName}
+                  customerEmail={selectedCustomerEmail}
+                  customerPhone={selectedCustomerPhone}
+                  isLoading={selectedAppointmentLoading}
+                />
+              )}
+            </div>
+
+            <div className="qb-general-column">
+              <div className="qb-field">
+                <span className="qb-field-label block text-[15px] font-bold text-slate-700 mb-2">Quotation Type</span>
+                <QuotationTypeCards
+                  value={quotationSettings.quote_type}
+                  onChange={handleQuoteTypeChange}
+                />
+                <p className={`qb-type-hint${isB2B ? ' is-b2b' : ''}`}>
+                  {isB2B
+                    ? 'Business pricing — unit, motor, Alexa, pelmet and other charge prices can be edited per surface.'
+                    : 'Retail pricing — catalog rates are applied automatically.'}
                 </p>
               </div>
-            </div>
-          </div>
-        </div>
-      </section>
 
-      {/* Step 2: Areas and Surfaces */}
-      {selectedAppointmentId && (
-        <>
-          {configurationError && (
-            <div className="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start justify-between gap-3 shadow-sm">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-rose-600 mt-0.5 shrink-0" />
-                <div>
-                  <strong className="block font-semibold">Quotation Validation Failed</strong>
-                  <span>{configurationError}</span>
+              <div className="qb-date-discount-grid">
+                <div className="qb-field">
+                  <label htmlFor="quotation-valid-until" className="qb-field-label block text-[15px] font-bold text-slate-700 mb-2">
+                    Valid Until <span className="text-[#ef4444]">*</span>
+                  </label>
+                  <DatePicker
+                    id="quotation-valid-until"
+                    value={quotationSettings.valid_until}
+                    onChange={(event) => setQuotationSettings({ ...quotationSettings, valid_until: event.target.value })}
+                    className="w-full"
+                  />
+                  {validityMessage && (
+                    <p className={`qb-validity-hint is-${validityMessage.variant}`}>
+                      <CalendarDays size={14} aria-hidden="true" />
+                      {validityMessage.text}
+                    </p>
+                  )}
+                </div>
+                <div className="qb-field">
+                  <label htmlFor="quotation-discount" className="qb-field-label qb-field-label--optional block text-[15px] font-bold text-slate-700 mb-2">
+                    <span>Discount (%)</span>
+                    <span className="qb-optional-tag">Optional</span>
+                  </label>
+                  <div className={`qb-discount-control${discountError ? ' has-error' : ''}`}>
+                    <input
+                      id="quotation-discount"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={discountInput}
+                      onChange={(e) => handleDiscountChange(e.target.value)}
+                      onBlur={handleDiscountBlur}
+                      aria-invalid={!!discountError}
+                      aria-describedby="quotation-discount-hint"
+                      className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl outline-none focus:border-[#5442f6] focus:ring-2 focus:ring-[#5442f6]/20 transition-all font-medium text-slate-700"
+                    />
+                    <span className="qb-discount-suffix">%</span>
+                  </div>
+                  <p
+                    id="quotation-discount-hint"
+                    className={`qb-discount-hint${discountError ? ' is-error' : effectiveDiscount > 0 ? ' is-active' : ''}`}
+                  >
+                    {discountError
+                      ? discountError
+                      : effectiveDiscount > 0
+                        ? quotationSubtotal > 0
+                          ? `− AED ${formatAED(quotationDiscountAmount)} off the subtotal`
+                          : `${effectiveDiscount}% will apply to the subtotal`
+                        : 'No discount applied'}
+                  </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setConfigurationError(null)}
-                className="text-rose-400 hover:text-rose-600 p-1"
-                aria-label="Dismiss error"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
-          )}
+          </div>
+        </section>
 
-          <section className="qb-card qb-configuration-card qbc-configuration">
-            <header className="qbc-configuration-header">
-              <span className="qbc-configuration-icon"><Layers3 size={18} aria-hidden="true" /></span>
-              <div className="qbc-configuration-heading">
-                <h2>Configuration</h2>
-                <p>Define the areas and surfaces for this quotation</p>
-              </div>
-              <div className="qbc-configuration-tools">
-                <span className="qbc-count-chip">
-                  {areas.length} {areas.length === 1 ? 'area' : 'areas'} · {surfaceCount} {surfaceCount === 1 ? 'surface' : 'surfaces'}
-                </span>
+        {/* Step 2: Areas and Surfaces */}
+        {selectedAppointmentId && (
+          <>
+            {configurationError && (
+              <div className="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start justify-between gap-3 shadow-sm">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-rose-600 mt-0.5 shrink-0" />
+                  <div>
+                    <strong className="block font-semibold">Quotation Validation Failed</strong>
+                    <span>{configurationError}</span>
+                  </div>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setShowAddAreaModal(true)}
-                  className="qbc-add-area-button"
+                  onClick={() => setConfigurationError(null)}
+                  className="text-rose-400 hover:text-rose-600 p-1"
+                  aria-label="Dismiss error"
                 >
-                  <Plus size={17} aria-hidden="true" />
-                  <span>Add New Area</span>
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            </header>
+            )}
 
-            {areas.length === 0 ? (
-              <div className="qbc-empty-areas">
-                <span className="qbc-empty-icon"><Home size={19} aria-hidden="true" /></span>
-                <span className="qbc-empty-title">No areas added yet</span>
-                <span className="qbc-empty-hint">Add an area to get started.</span>
-              </div>
-            ) : (
-              <div className="qbc-area-list">
-                {areas.map((area) => {
-                  const isAreaExpanded = expandedAreaId === area.tempId;
-                  const areaTitle = capitalizeDisplay(area.display_name);
-                  return (
-                    <article key={area.tempId} className="qbc-area-card">
-                      <header className="qbc-area-header">
-                        <button
-                          type="button"
-                          onClick={() => setExpandedAreaId(isAreaExpanded ? null : area.tempId)}
-                          className="qbc-area-toggle"
-                          aria-expanded={isAreaExpanded}
-                          aria-controls={`area-panel-${area.tempId}`}
-                          aria-label={`${isAreaExpanded ? 'Collapse' : 'Expand'} ${areaTitle}`}
-                        >
-                          <span className="qbc-area-icon"><Layers3 size={19} aria-hidden="true" /></span>
-                          <span className="qbc-area-title" title={areaTitle}>{areaTitle}</span>
-                          <span className="qbc-area-surface-count">
-                            {area.surfaces.length} {area.surfaces.length === 1 ? 'surface' : 'surfaces'}
-                          </span>
-                          <ChevronRight className={`qbc-area-chevron${isAreaExpanded ? ' is-open' : ''}`} aria-hidden="true" />
-                        </button>
-                        <div className="qbc-area-actions">
-                          <div className="qbc-area-type-field">
-                            <Home size={16} aria-hidden="true" />
-                            <select
-                              value={area.area_type}
-                              onChange={(event) => {
-                                const newAreas = [...areas];
-                                const index = newAreas.findIndex((item) => item.tempId === area.tempId);
-                                if (index !== -1) newAreas[index].area_type = event.target.value;
-                                setAreas(newAreas);
-                              }}
-                              aria-label={`Area type for ${areaTitle}`}
-                            >
-                              <option value={area.area_type}>{area.area_type}</option>
-                            </select>
-                          </div>
+            <section className="qb-card qb-configuration-card qbc-configuration">
+              <header className="qbc-configuration-header">
+                <span className="qbc-configuration-icon"><Layers3 size={18} aria-hidden="true" /></span>
+                <div className="qbc-configuration-heading">
+                  <h2>Configuration</h2>
+                  <p>Define the areas and surfaces for this quotation</p>
+                </div>
+                <div className="qbc-configuration-tools">
+                  <span className="qbc-count-chip">
+                    {areas.length} {areas.length === 1 ? 'area' : 'areas'} · {surfaceCount} {surfaceCount === 1 ? 'surface' : 'surfaces'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddAreaModal(true)}
+                    className="qbc-add-area-button"
+                  >
+                    <Plus size={17} aria-hidden="true" />
+                    <span>Add New Area</span>
+                  </button>
+                </div>
+              </header>
+
+              {areas.length === 0 ? (
+                <div className="qbc-empty-areas">
+                  <span className="qbc-empty-icon"><Home size={19} aria-hidden="true" /></span>
+                  <span className="qbc-empty-title">No areas added yet</span>
+                  <span className="qbc-empty-hint">Add an area to get started.</span>
+                </div>
+              ) : (
+                <div className="qbc-area-list">
+                  {areas.map((area) => {
+                    const isAreaExpanded = expandedAreaId === area.tempId;
+                    const areaTitle = capitalizeDisplay(area.display_name);
+                    return (
+                      <article key={area.tempId} className="qbc-area-card">
+                        <header className="qbc-area-header">
                           <button
                             type="button"
-                            onClick={() => handleDeleteArea(area.tempId)}
-                            className="qbc-delete-button qbc-delete-button--area"
-                            aria-label={`Remove area ${areaTitle}`}
-                            title="Remove area"
+                            onClick={() => setExpandedAreaId(isAreaExpanded ? null : area.tempId)}
+                            className="qbc-area-toggle"
+                            aria-expanded={isAreaExpanded}
+                            aria-controls={`area-panel-${area.tempId}`}
+                            aria-label={`${isAreaExpanded ? 'Collapse' : 'Expand'} ${areaTitle}`}
                           >
-                            <Trash2 size={17} aria-hidden="true" />
+                            <span className="qbc-area-icon"><Layers3 size={19} aria-hidden="true" /></span>
+                            <span className="qbc-area-title" title={areaTitle}>{areaTitle}</span>
+                            <span className="qbc-area-surface-count">
+                              {area.surfaces.length} {area.surfaces.length === 1 ? 'surface' : 'surfaces'}
+                            </span>
+                            <ChevronRight className={`qbc-area-chevron${isAreaExpanded ? ' is-open' : ''}`} aria-hidden="true" />
                           </button>
-                        </div>
-                      </header>
-                      <div
-                        id={`area-panel-${area.tempId}`}
-                        className={`qbc-area-panel${isAreaExpanded ? ' is-expanded' : ''}`}
-                        aria-hidden={!isAreaExpanded}
-                        inert={!isAreaExpanded}
-                      >
-                        <div className="qbc-area-panel-inner">
-                          {area.surfaces.length === 0 ? (
-                            <div className="qbc-empty-surfaces">
-                              <span className="qbc-empty-icon"><Layers3 size={18} aria-hidden="true" /></span>
-                              <span className="qbc-empty-title">No surfaces yet</span>
-                              <span className="qbc-empty-hint">Add a surface to configure this area.</span>
+                          <div className="qbc-area-actions">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExpandedAreaId(area.tempId);
+                                setSelectedAreaForSurface(area.tempId);
+                                setShowAddSurfaceModal(true);
+                              }}
+                              className="qbc-area-add-surface-button"
+                              aria-label={`Add surface to ${areaTitle}`}
+                            >
+                              <Plus size={16} aria-hidden="true" />
+                              <span>Add Surface</span>
+                            </button>
+                            <div className="qbc-area-type-select">
+                              <SelectMenu
+                                value={area.area_type}
+                                options={Array.from(new Set([...AREA_TYPE_SUGGESTIONS, area.area_type].filter(Boolean))).map((roomType) => ({
+                                  value: roomType,
+                                  label: roomType,
+                                  icon: <Home size={15} className="text-slate-400" aria-hidden="true" />,
+                                }))}
+                                onChange={(val) => {
+                                  setAreas(
+                                    areas.map((item) =>
+                                      item.tempId === area.tempId ? { ...item, area_type: val } : item
+                                    )
+                                  );
+                                }}
+                                ariaLabel={`Area type for ${areaTitle}`}
+                                menuClassName="qbc-area-type-menu"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteArea(area.tempId)}
+                              className="qbc-delete-button qbc-delete-button--area"
+                              aria-label={`Remove area ${areaTitle}`}
+                              title="Remove area"
+                            >
+                              <Trash2 size={17} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </header>
+                        <div
+                          id={`area-panel-${area.tempId}`}
+                          className={`qbc-area-panel${isAreaExpanded ? ' is-expanded' : ''}`}
+                          aria-hidden={!isAreaExpanded}
+                          inert={!isAreaExpanded}
+                        >
+                          <div className="qbc-area-panel-inner">
+                            {area.surfaces.length === 0 ? (
+                              <div className="qbc-empty-surfaces">
+                                <span className="qbc-empty-icon"><Layers3 size={18} aria-hidden="true" /></span>
+                                <span className="qbc-empty-title">No surfaces yet</span>
+                                <span className="qbc-empty-hint">Add a surface to configure this area.</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedAreaForSurface(area.tempId);
+                                    setShowAddSurfaceModal(true);
+                                  }}
+                                  className="qbc-add-surface-button"
+                                >
+                                  <Plus size={16} aria-hidden="true" /> Add Surface
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="qbc-surface-list">
+                                {area.surfaces.map((surface) => (
+                                  <BuilderSurfaceCard
+                                    key={surface.tempId}
+                                    surface={surface}
+                                    fabricTypes={fabricTypes}
+                                    models={models}
+                                    items={items}
+                                    motors={motors}
+                                    features={workTypeFeatures}
+                                    workTypes={workTypes}
+                                    workTypeId={activeWorkTypeId}
+                                    onWorkTypeChange={handleWorkTypeChange}
+                                    workTypeName={selectedWorkType?.name}
+                                    pricingUnit={selectedWorkType?.pricing_unit}
+                                    charges={includedCharges}
+                                    isB2B={isB2B}
+                                    fieldErrors={surfaceFieldErrors[surface.tempId]}
+                                    onDelete={() => handleDeleteSurface(area.tempId, surface.tempId)}
+                                    onUpdateSpec={(updates) => handleUpdateSurfaceSpec(area.tempId, surface.tempId, updates)}
+                                    onUpdateSurface={(updates) => handleUpdateSurface(area.tempId, surface.tempId, updates)}
+                                    calculateTotal={calculateSurfaceTotal}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                            {area.surfaces.length > 0 && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -988,76 +1158,40 @@ export default function QuotationBuilderPage() {
                               >
                                 <Plus size={16} aria-hidden="true" /> Add Surface
                               </button>
-                            </div>
-                          ) : (
-                            <div className="qbc-surface-list">
-                              {area.surfaces.map((surface) => (
-                                <BuilderSurfaceCard
-                                  key={surface.tempId}
-                                  surface={surface}
-                                  fabricTypes={fabricTypes}
-                                  models={models}
-                                  items={items}
-                                  motors={motors}
-                                  features={workTypeFeatures}
-                                  workTypeName={selectedWorkType?.name}
-                                  pricingUnit={selectedWorkType?.pricing_unit}
-                                  charges={includedCharges}
-                                  isB2B={isB2B}
-                                  fieldErrors={surfaceFieldErrors[surface.tempId]}
-                                  onDelete={() => handleDeleteSurface(area.tempId, surface.tempId)}
-                                  onUpdateSpec={(updates) => handleUpdateSurfaceSpec(area.tempId, surface.tempId, updates)}
-                                  onUpdateSurface={(updates) => handleUpdateSurface(area.tempId, surface.tempId, updates)}
-                                  calculateTotal={calculateSurfaceTotal}
-                                />
-                              ))}
-                            </div>
-                          )}
-                          {area.surfaces.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedAreaForSurface(area.tempId);
-                                setShowAddSurfaceModal(true);
-                              }}
-                              className="qbc-add-surface-button"
-                            >
-                              <Plus size={16} aria-hidden="true" /> Add Surface
-                            </button>
-                          )}
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {surfaceCount > 0 && (
+              <QuotationSummaryCard
+                lines={summaryLines}
+                subtotal={quotationSubtotal}
+                discountPercentage={effectiveDiscount}
+                discountAmount={quotationDiscountAmount}
+                vatRate={VAT_RATE}
+                vatAmount={quotationVat}
+                grandTotal={quotationGrandTotal}
+                isB2B={isB2B}
+              />
             )}
-          </section>
 
-          {surfaceCount > 0 && (
-            <QuotationSummaryCard
-              lines={summaryLines}
-              subtotal={quotationSubtotal}
-              discountPercentage={effectiveDiscount}
-              discountAmount={quotationDiscountAmount}
-              vatRate={VAT_RATE}
-              vatAmount={quotationVat}
-              grandTotal={quotationGrandTotal}
-              isB2B={isB2B}
+            {/* Save Button */}
+            <StickyActionBar
+              isSaving={isSaving}
+              canSave={!isSaving && !selectedAlreadyQuoted && !!selectedAppointmentId && !!selectedCustomerId && areas.length > 0 && !discountError}
+              onCancel={() => navigate('/quotations')}
+              onSave={handleSaveQuotation}
+              total={quotationGrandTotal}
+              surfaceCount={surfaceCount}
             />
-          )}
-
-          {/* Save Button */}
-          <StickyActionBar
-            isSaving={isSaving}
-            canSave={!isSaving && !selectedAlreadyQuoted && !!selectedAppointmentId && !!selectedCustomerId && areas.length > 0 && !discountError}
-            onCancel={() => navigate('/quotations')}
-            onSave={handleSaveQuotation}
-            total={quotationGrandTotal}
-            surfaceCount={surfaceCount}
-          />
-        </>
-      )}
+          </>
+        )}
 
       </main>
 

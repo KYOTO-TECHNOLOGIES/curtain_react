@@ -24,7 +24,14 @@ import { useToast } from '../../components/ui/Toast';
 import Modal from '../../components/ui/Modal';
 import AddAreaModal from './components/AddAreaModal';
 import AddSurfaceModal from './components/AddSurfaceModal';
-import { useSurfaceTypes } from './hooks/useSurfaceTypes';
+import {
+  DEFAULT_OPENING_DIRECTION,
+  DEFAULT_SURFACE_TYPE,
+  OPENING_DIRECTION_OPTIONS,
+  normalizeOpeningDirectionForApi,
+  normalizeSurfaceTypeForApi,
+  useSurfaceTypes,
+} from './hooks/useSurfaceTypes';
 import type { QuotationDetail, SurfaceSpec } from '../../api/quotations';
 
 export default function QuotationDetailPage() {
@@ -45,10 +52,10 @@ export default function QuotationDetailPage() {
   const [newAreaData, setNewAreaData] = useState({ type: '', display_name: '' });
   const [newSurfaceData, setNewSurfaceData] = useState({
     surface_name: '',
-    surface_type: 'window',
+    surface_type: DEFAULT_SURFACE_TYPE,
     width_cm: '',
     height_cm: '',
-    opening_direction: 'left_to_right',
+    opening_direction: DEFAULT_OPENING_DIRECTION,
     special_requirements: '',
   });
 
@@ -269,10 +276,10 @@ export default function QuotationDetailPage() {
 
     setNewSurfaceData({
       surface_name: '',
-      surface_type: 'window',
+      surface_type: DEFAULT_SURFACE_TYPE,
       width_cm: '',
       height_cm: '',
-      opening_direction: 'left_to_right',
+      opening_direction: DEFAULT_OPENING_DIRECTION,
       special_requirements: '',
     });
     setShowAddSurfaceModal(false);
@@ -323,10 +330,10 @@ export default function QuotationDetailPage() {
           sort_order: area.sort_order,
           surfaces: (area.surfaces || []).map((surface) => ({
             surface_name: surface.surface_name,
-            surface_type: surface.surface_type,
+            surface_type: normalizeSurfaceTypeForApi(surface.surface_type),
             width_cm: surface.width_cm,
             height_cm: surface.height_cm,
-            opening_direction: surface.opening_direction || 'left_to_right',
+            opening_direction: normalizeOpeningDirectionForApi(surface.opening_direction),
             special_requirements: surface.special_requirements || '',
             sort_order: surface.sort_order,
             spec: {
@@ -702,19 +709,14 @@ export default function QuotationDetailPage() {
         onTypeChange={(surface_type) => setNewSurfaceData({ ...newSurfaceData, surface_type })}
         onWidthChange={(width_cm) => setNewSurfaceData({ ...newSurfaceData, width_cm })}
         onHeightChange={(height_cm) => setNewSurfaceData({ ...newSurfaceData, height_cm })}
-        typeOptions={surfaceTypes.options.some((o) => o.value === 'other') ? surfaceTypes.options : [...surfaceTypes.options, { value: 'other', label: 'Other' }]}
+        typeOptions={surfaceTypes.options}
         onAddType={surfaceTypes.add}
         onRenameType={surfaceTypes.rename}
         onRemoveType={surfaceTypes.remove}
         isCustomType={surfaceTypes.isCustom}
         openingDirection={newSurfaceData.opening_direction}
         onOpeningDirectionChange={(opening_direction) => setNewSurfaceData({ ...newSurfaceData, opening_direction })}
-        openingDirectionOptions={[
-          { value: 'left_to_right', label: 'Left to Right' },
-          { value: 'right_to_left', label: 'Right to Left' },
-          { value: 'center_open', label: 'Center Open' },
-          { value: 'fixed', label: 'Fixed' },
-        ]}
+        openingDirectionOptions={OPENING_DIRECTION_OPTIONS}
         specialRequirements={newSurfaceData.special_requirements}
         onSpecialRequirementsChange={(special_requirements) => setNewSurfaceData({ ...newSurfaceData, special_requirements })}
         widthMin={0}

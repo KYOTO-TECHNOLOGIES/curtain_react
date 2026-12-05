@@ -11,9 +11,11 @@ interface RescheduleAppointmentModalProps {
   appointment: AppointmentListItem | null;
   date: string;
   time: string;
+  reason: string;
   isSubmitting: boolean;
   onDateChange: (value: string) => void;
   onTimeChange: (value: string) => void;
+  onReasonChange: (value: string) => void;
   onReschedule: () => void;
 }
 
@@ -23,17 +25,21 @@ export function RescheduleAppointmentModal({
   appointment,
   date,
   time,
+  reason,
   isSubmitting,
   onDateChange,
   onTimeChange,
+  onReasonChange,
   onReschedule,
 }: RescheduleAppointmentModalProps) {
+  const hasReason = reason.trim().length > 0;
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title="Reschedule Appointment"
-      subtitle="Pick a new date and time for this appointment"
+      subtitle="Pick a new date, time, and reason for rescheduling"
       variant="reschedule"
       isBusy={isSubmitting}
       footer={(
@@ -50,7 +56,7 @@ export function RescheduleAppointmentModal({
             type="button"
             className="reschedule-modal-submit"
             onClick={onReschedule}
-            disabled={isSubmitting || !date || !time}
+            disabled={isSubmitting || !date || !time || !hasReason}
             aria-busy={isSubmitting}
           >
             {isSubmitting
@@ -89,6 +95,23 @@ export function RescheduleAppointmentModal({
                   aria-label="New time"
                 />
               </div>
+            </div>
+            <div className="reschedule-modal-field reschedule-modal-field--reason">
+              <label htmlFor="appointment-reschedule-reason">
+                Reason for rescheduling <span className="reschedule-modal-required" aria-hidden="true">*</span>
+              </label>
+              <textarea
+                id="appointment-reschedule-reason"
+                className="reschedule-modal-textarea"
+                value={reason}
+                onChange={(event) => onReasonChange(event.target.value)}
+                rows={3}
+                maxLength={500}
+                placeholder="Please tell us why this appointment is being rescheduled."
+                aria-label="Reason for rescheduling"
+                aria-required="true"
+                disabled={isSubmitting}
+              />
             </div>
           </div>
         </>

@@ -325,6 +325,7 @@ export interface AppointmentDetail {
   created_at: string;
   updated_at: string;
   cancellation_reason: string;
+  reschedule_reason?: string;
   cancelled_at: string | null;
   cancelled_by: number | null;
   cancelled_by_name: string | null;
@@ -361,7 +362,11 @@ export interface CreateAppointmentRequest {
   location_instructions?: string;
 }
 
-export type UpdateAppointmentRequest = Partial<CreateAppointmentRequest>;
+export type UpdateAppointmentRequest = Partial<CreateAppointmentRequest> & {
+  reschedule_reason?: string;
+  reason?: string;
+  cancellation_reason?: string;
+};
 
 export interface AppointmentFilters {
   status?: AppointmentStatus;

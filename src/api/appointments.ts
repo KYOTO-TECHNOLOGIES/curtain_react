@@ -308,7 +308,16 @@ export const appointmentsApi = {
     }).then(normalizeApiResponse);
   },
 
-  reschedule: (id: number | string, data: { appointment_date: string; appointment_time: string; end_time?: string }) =>
+  reschedule: (
+    id: number | string,
+    data: {
+      appointment_date: string;
+      appointment_time: string;
+      end_time?: string;
+      reschedule_reason?: string;
+      reason?: string;
+    }
+  ) =>
     api.post<AppointmentDetail>(`appointments/${id}/reschedule/`, data).then(normalizeApiResponse),
 
   myAppointments: (filters?: { status?: string }) =>

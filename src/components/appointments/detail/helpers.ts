@@ -127,3 +127,38 @@ export const formatUpdatedDate = (value: string | null | undefined) => {
 
 /** Stable avatar colors hashed from an id or name. */
 export const avatarPalette = (key: string) => userPalette[stableHash(key) % userPalette.length];
+
+/** True when the given appointment date matches today's local calendar date. */
+export const isAppointmentToday = (value: string | null | undefined): boolean => {
+  if (!value) return false;
+  const days = daysFromToday(value);
+  if (days !== null) return days === 0;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return false;
+  const now = new Date();
+  return (
+    parsed.getFullYear() === now.getFullYear() &&
+    parsed.getMonth() === now.getMonth() &&
+    parsed.getDate() === now.getDate()
+  );
+};
+
+/**
+ * Appointments scheduled for today show a red indicator next to the assignee's name
+ * until the appointment status is changed from 'scheduled'.
+ */
+export const needsTodayStatusAttention = (
+  appointment:
+    | {
+        appointment_date?: string | null;
+        status?: string | null;
+        has_quotation?: boolean | null;
+      }
+    | null
+    | undefined
+): boolean => {
+  if (!appointment || !isAppointmentToday(appointment.appointment_date)) return false;
+  if (appointment.has_quotation) return false;
+  const status = (appointment.status || '').toLowerCase();
+  return status === 'scheduled' || status === 'pending';
+};

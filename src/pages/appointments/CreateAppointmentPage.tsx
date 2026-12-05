@@ -441,11 +441,13 @@ export default function CreateAppointmentPage() {
       if (lookupResult?.found && lookupResult.customer) {
         const c = lookupResult.customer;
         setExistingCustomer(c);
-        setValue('firstName', c.first_name);
-        setValue('lastName', c.last_name);
+        setValue('firstName', c.first_name || '');
+        setValue('lastName', c.last_name || '');
         setValue('phone', c.phone || '');
         setValue('email', c.email || '');
-        setValue('address', c.address_line_1 || '');
+        setValue('building', c.address_line_1 || '');
+        setValue('room', c.address_line_2 || '');
+        setValue('address', [c.address_line_1, c.address_line_2, c.city, c.country].filter(Boolean).join(', '));
       } else {
         if (lookupType === 'email') setValue('email', lookupQuery);
         else setValue('phone', lookupQuery);

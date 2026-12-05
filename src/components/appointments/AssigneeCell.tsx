@@ -3,6 +3,7 @@ import { UserPlus } from 'lucide-react';
 
 interface AssigneeCellProps {
   assigneeName?: string | null;
+  showAttentionDot?: boolean;
 }
 
 function getInitials(name: string): string {
@@ -14,7 +15,10 @@ function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export const AssigneeCell: React.FC<AssigneeCellProps> = ({ assigneeName }) => {
+export const AssigneeCell: React.FC<AssigneeCellProps> = ({
+  assigneeName,
+  showAttentionDot = false,
+}) => {
   if (!assigneeName) {
     return (
       <div className="apt-assignee-cell" aria-label="Not assigned to anyone">
@@ -27,14 +31,26 @@ export const AssigneeCell: React.FC<AssigneeCellProps> = ({ assigneeName }) => {
   }
 
   const initials = getInitials(assigneeName);
+  const cellAriaLabel = showAttentionDot
+    ? `Assigned to ${assigneeName} (scheduled for today, awaiting status update)`
+    : `Assigned to ${assigneeName}`;
 
   return (
-    <div className="apt-assignee-cell" aria-label={`Assigned to ${assigneeName}`}>
+    <div className="apt-assignee-cell" aria-label={cellAriaLabel}>
       <div className="apt-assignee-avatar" aria-hidden="true">
         {initials}
       </div>
-      <span className="apt-assignee-name" title={assigneeName}>
-        {assigneeName}
+      <span className="apt-assignee-name-row">
+        <span className="apt-assignee-name" title={assigneeName}>
+          {assigneeName}
+        </span>
+        {showAttentionDot && (
+          <span
+            className="apt-assignee-dot"
+            title="Scheduled for today — awaiting status update"
+            aria-hidden="true"
+          />
+        )}
       </span>
     </div>
   );

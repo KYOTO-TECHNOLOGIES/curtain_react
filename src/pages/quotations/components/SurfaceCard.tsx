@@ -9,6 +9,13 @@ import {
 import { formatAreaM2, formatDimensions, sentenceCase, formatMoney } from './helpers';
 import { SelectMenu } from '../../../components/ui/SelectMenu';
 import type { SurfaceSpec } from '../../../api/quotations';
+import {
+  OPENING_DIRECTION_OPTIONS,
+  SURFACE_TYPE_OPTIONS,
+  formatSurfaceTypeLabel,
+  normalizeOpeningDirectionForApi,
+  normalizeSurfaceTypeForApi,
+} from '../hooks/useSurfaceTypes';
 
 export interface Surface {
   surface_name?: string;
@@ -85,9 +92,10 @@ export default function SurfaceCard({
 }: Props) {
   const dims = formatDimensions(surface.width_cm, surface.height_cm);
   const area = formatAreaM2(surface.width_cm, surface.height_cm);
-  const opening = sentenceCase(surface.opening_direction || 'left_to_right');
-  const isLeftToRight = (surface.opening_direction || '').toLowerCase().includes('left_to_right');
-  const isCenter = (surface.opening_direction || '').toLowerCase().includes('center');
+  const opening = sentenceCase(normalizeOpeningDirectionForApi(surface.opening_direction));
+  const dir = (surface.opening_direction || '').toLowerCase();
+  const isLeftToRight = dir === 'one_way' || dir.includes('left_to_right');
+  const isCenter = dir === 'two_way' || dir.includes('center');
 
   // Compute area in m² for price calculations
   const w = Number(surface.width_cm) || 0;
@@ -186,19 +194,9 @@ export default function SurfaceCard({
       { value: 'motorized', label: 'Motorized' },
     ];
 
-    const surfaceTypeOptions = [
-      { value: 'window', label: 'Window' },
-      { value: 'door', label: 'Door' },
-      { value: 'wall', label: 'Wall' },
-      { value: 'other', label: 'Other' },
-    ];
+    const surfaceTypeOptions = SURFACE_TYPE_OPTIONS;
 
-    const openingOptions = [
-      { value: 'left_to_right', label: 'Left to Right' },
-      { value: 'right_to_left', label: 'Right to Left' },
-      { value: 'center_open', label: 'Center Open' },
-      { value: 'fixed', label: 'Fixed' },
-    ];
+    const openingOptions = OPENING_DIRECTION_OPTIONS;
 
     return (
       <div className={`qd-surface qd-surface--editing ${className}`}>
@@ -233,7 +231,7 @@ export default function SurfaceCard({
             <div>
               <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Surface Type</label>
               <SelectMenu
-                value={surface.surface_type || 'window'}
+                value={normalizeSurfaceTypeForApi(surface.surface_type)}
                 options={surfaceTypeOptions}
                 onChange={(val) => onChangeSurface('surface_type', val)}
                 ariaLabel="Surface Type"
@@ -242,7 +240,7 @@ export default function SurfaceCard({
             <div>
               <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Opening Direction</label>
               <SelectMenu
-                value={surface.opening_direction || 'left_to_right'}
+                value={normalizeOpeningDirectionForApi(surface.opening_direction)}
                 options={openingOptions}
                 onChange={(val) => onChangeSurface('opening_direction', val)}
                 ariaLabel="Opening Direction"
@@ -666,7 +664,7 @@ export default function SurfaceCard({
               </span>
             )}
             <span className="qd-meta-pill">
-              <span>{sentenceCase(surface.surface_type || 'Window')}</span>
+              <span>{formatSurfaceTypeLabel(surface.surface_type)}</span>
             </span>
             <span className="qd-meta-pill">
               {isCenter ? (
