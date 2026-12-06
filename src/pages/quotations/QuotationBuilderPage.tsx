@@ -991,6 +991,7 @@ export default function QuotationBuilderPage() {
                                   showTotal={quotationSettings.show_price_breakdown}
                                   models={models.filter((style) => Number(style.work_type) === surface.work_type)}
                                   items={items}
+                                  catalogReady={!pricingLoading && !pricingError}
                                   motors={scopeMotors(surfaceScope(surface))}
                                   features={normalizeFeatures(surfaceScope(surface)?.features)}
                                   workTypes={workTypes}

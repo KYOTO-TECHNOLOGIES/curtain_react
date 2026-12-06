@@ -39,6 +39,11 @@ jobs:
           npm run test:draft-ids
           npm run build
 
+      - name: Check dropdown selection workflows
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:dropdowns
+
       - name: Deploy matching backend, migrate, and restart application
         uses: appleboy/ssh-action@v1.0.3
         with:

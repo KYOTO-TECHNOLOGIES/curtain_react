@@ -79,7 +79,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
   searchable,
   searchPlaceholder = 'Search...',
   showOptionSuffix = false,
-  showPlaceholderOnEmpty = false,
+  showPlaceholderOnEmpty = true,
   required = false,
   emptyMessage = 'No options found',
   mobileTitle,
@@ -187,8 +187,9 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
   }, [preserveScrollLock, isOpen, isMobile, size]);
 
   const selectedOption = useMemo(() => {
-    return options.find((opt) => opt.value === value) || (showPlaceholderOnEmpty && !value ? undefined : options[0]);
-  }, [options, value, showPlaceholderOnEmpty]);
+    // The label must reflect the controlled value, including while options load.
+    return options.find((opt) => opt.value === value);
+  }, [options, value]);
 
   const isNonDefaultSelected = useMemo(() => {
     return Boolean(value && value !== '' && value !== 'all');
@@ -322,6 +323,16 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
     };
   }, [isOpen, outsidePointerDown, stopEscapePropagation]);
 
+  const selectOption = (option: SelectOption) => {
+    if (disabled || option.disabled) return;
+    // Reselecting a parent must not reset dependent fields or their prices.
+    if (option.value !== value) onChange(option.value);
+    if (selectionCloseDelayMs > 0) {
+      if (selectionTimerRef.current) clearTimeout(selectionTimerRef.current);
+      selectionTimerRef.current = setTimeout(() => closeMenu(true), selectionCloseDelayMs);
+    } else closeMenu(true);
+  };
+
   // Keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (disabled) return;
@@ -376,8 +387,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
         }
         e.preventDefault();
         if (highlightedIndex >= 0 && filteredOptions[highlightedIndex]) {
-          onChange(filteredOptions[highlightedIndex].value);
-          closeMenu(true);
+          selectOption(filteredOptions[highlightedIndex]);
         }
         break;
       }
@@ -571,14 +581,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
                     backgroundColor: size === 'sm' || size === 'header' ? undefined : selectedBg,
                   } as React.CSSProperties
                 }
-                onClick={() => {
-                  if (opt.disabled) return;
-                  onChange(opt.value);
-                  if (selectionCloseDelayMs > 0) {
-                    if (selectionTimerRef.current) clearTimeout(selectionTimerRef.current);
-                    selectionTimerRef.current = setTimeout(() => closeMenu(true), selectionCloseDelayMs);
-                  } else closeMenu(true);
-                }}
+                onClick={() => selectOption(opt)}
                 onMouseEnter={() => setHighlightedIndex(idx)}
                 onKeyDown={handleKeyDown}
               >
@@ -717,14 +720,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
                 } as React.CSSProperties}
                 onMouseEnter={() => setHighlightedIndex(idx)}
                 onKeyDown={handleKeyDown}
-                onClick={() => {
-                  if (opt.disabled) return;
-                  onChange(opt.value);
-                  if (selectionCloseDelayMs > 0) {
-                    if (selectionTimerRef.current) clearTimeout(selectionTimerRef.current);
-                    selectionTimerRef.current = setTimeout(() => closeMenu(true), selectionCloseDelayMs);
-                  } else closeMenu(true);
-                }}
+                onClick={() => selectOption(opt)}
               >
                 {renderIndicator(opt)}
                 <span className={`truncate flex-1 ${opt.wrapLabel ? 'select-menu-option-label--wrap' : ''}`} title={opt.wrapLabel ? opt.label : undefined}>

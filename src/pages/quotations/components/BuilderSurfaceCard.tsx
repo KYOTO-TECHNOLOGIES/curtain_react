@@ -51,6 +51,7 @@ interface Props {
   showTotal?: boolean;
   models: CatalogModel[];
   items: CatalogItem[];
+  catalogReady: boolean;
   motors: MotorType[];
   features?: Partial<WorkTypeFeatures>;
   workTypes?: WorkType[];
@@ -221,6 +222,7 @@ export default function BuilderSurfaceCard({
   showTotal = true,
   models,
   items,
+  catalogReady,
   motors,
   features,
   workTypes = [],
@@ -287,7 +289,8 @@ export default function BuilderSurfaceCard({
   const selectedMotor = surface.spec.motor_type ? motors.find((m) => m.id === surface.spec.motor_type) : null;
 
   useEffect(() => {
-    if (!workTypeId || models.length === 0) return;
+    // A partially loaded catalogue cannot invalidate a saved style or option.
+    if (!workTypeId || !catalogReady) return;
 
     if (filteredModels.length === 0) {
       if (Number(surface.spec.model) !== 0 || Number(surface.spec.catalog_item) !== 0) {
@@ -327,6 +330,7 @@ export default function BuilderSurfaceCard({
       });
     }
   }, [
+    catalogReady,
     workTypeId,
     surface.spec.model,
     surface.spec.catalog_item,

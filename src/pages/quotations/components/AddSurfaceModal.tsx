@@ -86,7 +86,7 @@ function TypeDropdown({
   const [mobile, setMobile] = useState(false);
   const [activeIndex, setActiveIndex] = useState(Math.max(0, options.findIndex((option) => option.value === value)));
   const [position, setPosition] = useState<React.CSSProperties>({});
-  const selected = options.find((option) => option.value === value) || options[0];
+  const selected = options.find((option) => option.value === value);
   const listboxId = `${id}-listbox`;
 
   useEffect(() => {
@@ -241,7 +241,7 @@ function TypeDropdown({
         onKeyDown={onKeyDown}
       >
         <span className="surface-type-trigger-icon">{typeIcon(selected?.value || value)}</span>
-        <span className="surface-type-trigger-label">{selected?.label || value}</span>
+        <span className="surface-type-trigger-label">{selected?.label || 'Select option'}</span>
         <ChevronDown className="surface-type-chevron" size={16} aria-hidden="true" />
       </button>
       {menu}
