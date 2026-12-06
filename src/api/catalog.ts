@@ -40,6 +40,8 @@ export interface FabricType {
 
 export interface CatalogModel {
   id: number;
+  work_type: number;
+  work_type_name: string;
   fabric_type: number;
   fabric_type_name: string;
   name: string;
@@ -73,6 +75,8 @@ export interface CatalogItem {
   id: number;
   model: number;
   model_name: string;
+  work_type?: number;
+  work_type_name?: string;
   name: string;
   price_per_unit: string;
   image: string | null;
@@ -109,29 +113,29 @@ export const catalogApi = {
 
   // Models
   models: () =>
-    api.get<CatalogModel[]>('catalog/models/'),
+    api.get<CatalogModel[]>('catalog/styles/'),
 
   createModel: (data: Partial<CatalogModel>) =>
-    api.post<CatalogModel>('catalog/models/', data),
+    api.post<CatalogModel>('catalog/styles/', data),
 
   updateModel: (id: number, data: Partial<CatalogModel>) =>
-    api.patch<CatalogModel>(`catalog/models/${id}/`, data),
+    api.patch<CatalogModel>(`catalog/styles/${id}/`, data),
 
   deleteModel: (id: number) =>
-    api.delete(`catalog/models/${id}/`),
+    api.delete(`catalog/styles/${id}/`),
 
   // Catalog Items
   items: () =>
-    api.get<CatalogItem[]>('catalog/items/'),
+    api.get<CatalogItem[]>('catalog/options/'),
 
   createItem: (data: Partial<CatalogItem>) =>
-    api.post<CatalogItem>('catalog/items/', data),
+    api.post<CatalogItem>('catalog/options/', data),
 
   updateItem: (id: number, data: Partial<CatalogItem>) =>
-    api.patch<CatalogItem>(`catalog/items/${id}/`, data),
+    api.patch<CatalogItem>(`catalog/options/${id}/`, data),
 
   deleteItem: (id: number) =>
-    api.delete(`catalog/items/${id}/`),
+    api.delete(`catalog/options/${id}/`),
 
   // Motor Types
   motors: (params?: { work_type?: number }) =>

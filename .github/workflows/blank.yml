@@ -16,7 +16,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      BACKEND_REVISION: d41416d33d31d18601756fd61d68f47c1bd6d318
+      BACKEND_REVISION: 0ffcbd8d075c6010f0c02c9274b5b663abba6c7a
 
     steps:
       - name: Checkout code

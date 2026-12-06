@@ -24,7 +24,6 @@ import { appointmentsApi } from '../../api/appointments';
 import { customersApi } from '../../api/customers';
 import {
   catalogApi,
-  type FabricType,
   type CatalogModel,
   type CatalogItem,
   type MotorType,
@@ -48,7 +47,8 @@ import { useSurfaceTypes } from './hooks/useSurfaceTypes';
 import QuotationHeader from './components/QuotationHeader';
 import './QuotationBuilderPage.css';
 
-import type { SurfaceSpec } from '../../api/quotations';
+import type { SurfaceSpec, SurfaceFabric } from '../../api/quotations';
+import { fabricRows } from './components/surfaceFabricState';
 import type { AppointmentDetail, AppointmentListItem } from '../../types';
 
 interface BuilderSurface {
@@ -137,6 +137,23 @@ export default function QuotationBuilderPage() {
     special_requirements: '',
   });
   const [isSaving, setIsSaving] = useState(false);
+  const [pendingPhotoUploads, setPendingPhotoUploads] = useState(0);
+  const uploadedPhotos = useRef(new Set<string>());
+  const editorMounted = useRef(true);
+  useEffect(() => {
+    editorMounted.current = true;
+    const photos = uploadedPhotos.current;
+    return () => {
+      editorMounted.current = false;
+      for (const id of photos) void quotationsApi.deleteFabricPhoto(id).catch(() => {});
+      photos.clear();
+    };
+  }, []);
+  const registerPhoto = (id: string) => {
+    if (editorMounted.current) uploadedPhotos.current.add(id);
+    else void quotationsApi.deleteFabricPhoto(id).catch(() => {});
+  };
+
   const [surfaceFieldErrors, setSurfaceFieldErrors] = useState<Record<string, Record<string, string>>>({});
   const [configurationError, setConfigurationError] = useState<string | null>(null);
 
@@ -169,12 +186,7 @@ export default function QuotationBuilderPage() {
     queryFn: () => catalogApi.workTypes(),
   });
 
-  const { data: fabricTypesRes } = useQuery({
-    queryKey: ['fabric_types'],
-    queryFn: () => catalogApi.fabricTypes(),
-  });
-
-  const { data: modelsRes } = useQuery({
+  const { data: modelsRes, isLoading: modelsLoading, isError: modelsError } = useQuery({
     queryKey: ['models'],
     queryFn: () => catalogApi.models(),
   });
@@ -208,7 +220,6 @@ export default function QuotationBuilderPage() {
     return [];
   };
 
-  const fabricTypes = toArray<FabricType>(fabricTypesRes);
   const models = toArray<CatalogModel>(modelsRes);
   const items = toArray<CatalogItem>(itemsRes);
   const motors = toArray<MotorType>(motorsRes);
@@ -373,7 +384,7 @@ export default function QuotationBuilderPage() {
       special_requirements: newSurfaceData.special_requirements,
       sort_order: 0,
       spec: {
-        fabric_type: 0,
+        fabric_type: null,
         model: 0,
         catalog_item: 0,
         fabric_code: '',
@@ -478,7 +489,7 @@ export default function QuotationBuilderPage() {
       ...area, surfaces: area.surfaces.map((surface) => surface.tempId !== surfaceId ? surface : {
         ...surface, work_type: scopeId, opening_direction: flags.draw ? surface.opening_direction : 'one_way',
         spec: {
-          ...surface.spec, fabric_type: 0, model: 0, catalog_item: 0, fabric_code: '', unit_price_per_m2: 0,
+          ...surface.spec, fabric_type: null, model: 0, catalog_item: 0, unit_price_per_m2: 0,
           motor_control_type: 'manual', motor_type: null, motor_price_per_unit: 0, motor_quantity: 1,
           selected_charge_ids: manual ? [manual.id] : [], charge_lines: [], price_overrides: {},
           smart_integration: false, alexa_quantity: 0, alexa_unit_price: 0,
@@ -490,7 +501,21 @@ export default function QuotationBuilderPage() {
     setConfigurationError(null);
   };
 
+  const handleUpdateSurfaceFabrics = (areaId: string, surfaceId: string, update: (current: SurfaceFabric[]) => SurfaceFabric[]) => {
+    setAreas((current) => current.map((area) => area.tempId !== areaId ? area : {
+      ...area, surfaces: area.surfaces.map((surface) => {
+        if (surface.tempId !== surfaceId) return surface;
+        const fabrics = update(fabricRows(surface.spec.fabrics, surface.spec.fabric_code));
+        return { ...surface, spec: { ...surface.spec, fabrics, fabric_code: fabrics[0]?.code || '' } };
+      }),
+    }));
+  };
+
   const handleSaveQuotation = async () => {
+    if (pendingPhotoUploads > 0) {
+      showToast('Wait for fabric photos to finish uploading.', 'info');
+      return;
+    }
     if (!selectedAppointmentId && !customerParam && !isEditing) {
       showToast('Please select a customer or appointment', 'error');
       return;
@@ -565,7 +590,10 @@ export default function QuotationBuilderPage() {
             const selectedItem = items.find((item) => item.id === Number(spec.catalog_item));
             const selectedMotor = motors.find((motor) => motor.id === Number(spec.motor_type));
             spec.unit_price_per_m2 = selectedItem?.price_per_unit ?? spec.unit_price_per_m2;
-            spec.fabric_code = spec.fabric_code || selectedItem?.name || '';
+            spec.fabrics = (spec.fabrics || (spec.fabric_code ? [{ code: spec.fabric_code, name: '' }] : []))
+              .filter((fabric) => fabric.code.trim() || fabric.name.trim() || fabric.photo)
+              .map((fabric) => ({ code: fabric.code.trim(), name: fabric.name.trim(), photo: fabric.photo || null }));
+            spec.fabric_code = spec.fabrics[0]?.code || '';
             spec.motor_price_per_unit = selectedMotor?.price_per_m2 ?? 0;
             spec.price_overrides = quotationSettings.quote_type === 'b2b' ? spec.price_overrides || {} : {};
             spec.motor_quantity = spec.motor_quantity ?? 1;
@@ -605,6 +633,9 @@ export default function QuotationBuilderPage() {
         ? await quotationsApi.update(editId, payload)
         : await quotationsApi.create(payload);
 
+      for (const area of res.data.areas || []) for (const surface of area.surfaces || []) {
+        for (const fabric of surface.spec?.fabrics || []) if (fabric.photo) uploadedPhotos.current.delete(fabric.photo);
+      }
       showToast(isEditing ? 'Quotation updated successfully' : 'Quotation created successfully', 'success');
       navigate(`/quotations/${res.data.id}`);
     } catch (err: any) {
@@ -668,8 +699,8 @@ export default function QuotationBuilderPage() {
     ).toFixed(2);
   };
 
-  const pricingLoading = workTypesLoading || itemsLoading || motorsLoading || chargesLoading;
-  const pricingError = workTypesError || itemsError || motorsError || chargesError;
+  const pricingLoading = workTypesLoading || modelsLoading || itemsLoading || motorsLoading || chargesLoading;
+  const pricingError = workTypesError || modelsError || itemsError || motorsError || chargesError;
   const draftTotals = calculateQuotationTotals(
     areas.reduce((sum, area) => sum + area.surfaces.reduce((areaSum, surface) => areaSum + Number(calculateSurfaceTotal(surface.spec, surface.width_cm, surface.height_cm, surface.work_type)), 0), 0),
     quotationSettings.discount_percentage,
@@ -958,8 +989,7 @@ export default function QuotationBuilderPage() {
                                   surface={surface}
                                   isB2B={quotationSettings.quote_type === 'b2b'}
                                   showTotal={quotationSettings.show_price_breakdown}
-                                  fabricTypes={fabricTypes.filter((entry) => Number(entry.work_type) === surface.work_type)}
-                                  models={models}
+                                  models={models.filter((style) => Number(style.work_type) === surface.work_type)}
                                   items={items}
                                   motors={scopeMotors(surfaceScope(surface))}
                                   features={normalizeFeatures(surfaceScope(surface)?.features)}
@@ -972,6 +1002,9 @@ export default function QuotationBuilderPage() {
                                   fieldErrors={surfaceFieldErrors[surface.tempId]}
                                   onDelete={() => handleDeleteSurface(area.tempId, surface.tempId)}
                                   onUpdateSpec={(updates) => handleUpdateSurfaceSpec(area.tempId, surface.tempId, updates)}
+                                  onUpdateFabrics={(update) => handleUpdateSurfaceFabrics(area.tempId, surface.tempId, update)}
+                                  onPhotoUploaded={registerPhoto}
+                                  onPhotoPendingChange={(delta) => setPendingPhotoUploads((current) => Math.max(0, current + delta))}
                                   onUpdateSurface={(updates) => handleUpdateSurface(area.tempId, surface.tempId, updates)}
                                   calculateTotal={(spec, width, height) => calculateSurfaceTotal(spec, width, height, surface.work_type)}
                                 />
@@ -1005,7 +1038,7 @@ export default function QuotationBuilderPage() {
           {/* Save Button */}
           <StickyActionBar
             isSaving={isSaving}
-            canSave={!isSaving && !pricingLoading && !pricingError && quotationSettings.discount_percentage >= 0 && quotationSettings.discount_percentage <= 100 && !selectedAlreadyQuoted && !!selectedCustomerId && areas.length > 0}
+            canSave={!isSaving && pendingPhotoUploads === 0 && !pricingLoading && !pricingError && quotationSettings.discount_percentage >= 0 && quotationSettings.discount_percentage <= 100 && !selectedAlreadyQuoted && !!selectedCustomerId && areas.length > 0}
             onCancel={() => navigate(isEditing && editId ? `/quotations/${editId}` : '/quotations')}
             onSave={handleSaveQuotation}
           />

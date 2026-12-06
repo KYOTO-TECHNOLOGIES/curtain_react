@@ -3503,3 +3503,11 @@
     max-width: none;
   }
 }
+
+/* Nested grids must shrink with narrow quotation screens. */
+.qbc-area-panel-inner,
+.qbc-surface-panel-inner,
+.qbc-surface-list {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -9,7 +9,8 @@ import {
 } from 'lucide-react';
 import { formatAreaM2, formatDimensions, sentenceCase, formatMoney } from './helpers';
 import { SelectMenu } from '../../../components/ui/SelectMenu';
-import type { SurfaceSpec } from '../../../api/quotations';
+import type { SurfaceSpec, SurfaceFabric } from '../../../api/quotations';
+import { SurfaceFabricsView } from './SurfaceFabrics';
 import type { ChargeTemplate } from '../../../api/catalog';
 import {
   replaceChargeKind,
@@ -33,7 +34,9 @@ export interface Surface {
     motor_control_type?: string;
     smart_integration?: boolean;
     pelmet_enabled?: boolean;
-    fabric_type?: number;
+    fabric_type?: number | null;
+    fabrics?: SurfaceFabric[];
+    model_name?: string;
     model?: number;
     catalog_item?: number;
     unit_price_per_m2?: string | number;
@@ -786,16 +789,18 @@ export default function SurfaceCard({
             )}
           </div>
 
+          <SurfaceFabricsView fabrics={surface.spec?.fabrics} legacyCode={surface.spec?.fabric_code} />
+
           {/* Spec breakdown box */}
           <div className="qd-surface-footer">
             <div>
-              <div className="qd-surface-footer-label">Fabric Code</div>
+              <div className="qd-surface-footer-label">Style</div>
               <div className="qd-surface-footer-value">
-                {surface.spec?.fabric_code || '—'}
+                {surface.spec?.model_name || '—'}
               </div>
             </div>
             <div>
-              <div className="qd-surface-footer-label">Catalog Item</div>
+              <div className="qd-surface-footer-label">Option</div>
               <div className="qd-surface-footer-value truncate">
                 {surface.spec?.catalog_item_name || 'Standard'}
               </div>

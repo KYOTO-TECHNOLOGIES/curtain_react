@@ -5,7 +5,6 @@ import {
   Loader2,
   Edit2,
   DollarSign,
-  Package,
   Layers,
   Zap,
   Grid3X3,
@@ -23,7 +22,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   catalogApi,
   type WorkType,
-  type FabricType,
   type CatalogModel,
   type CatalogItem,
   type MotorType,
@@ -50,8 +48,8 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { SelectMenu, type SelectOption } from '../../components/ui/SelectMenu';
 import './CatalogPage.css';
 
-type TabType = 'work-types' | 'fabric-types' | 'models' | 'items' | 'motors' | 'charges';
-const catalogTabs: TabType[] = ['work-types', 'fabric-types', 'models', 'items', 'motors', 'charges'];
+type TabType = 'work-types' | 'models' | 'items' | 'motors' | 'charges';
+const catalogTabs: TabType[] = ['work-types', 'models', 'items', 'motors', 'charges'];
 
 function useCountChangeAnimation(count: number) {
   const previousCount = useRef(count);
@@ -108,7 +106,7 @@ const stableNameColor = (value: string) => {
 };
 
 const formatColumnLabel = (column: string) =>
-  column.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  ({ work_type_name: 'Scope of Work', model_name: 'Style', price_per_unit: 'Unit price' }[column] || column.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' '));
 
 export default function CatalogPage() {
   const { showToast } = useToast();
@@ -163,12 +161,7 @@ export default function CatalogPage() {
     queryFn: () => catalogApi.workTypes(),
   });
 
-  const { data: fabricTypesRes, refetch: refetchFabricTypes, isLoading: fabricTypesLoading } = useQuery({
-    queryKey: ['fabric-types', debouncedSearch],
-    queryFn: () => catalogApi.fabricTypes(),
-  });
-
-  const { data: modelsRes, refetch: refetchModels, isLoading: modelsLoading } = useQuery({
+  const { data: modelsRes, refetch: refetchStyles, isLoading: modelsLoading } = useQuery({
     queryKey: ['models', debouncedSearch],
     queryFn: () => catalogApi.models(),
   });
@@ -212,7 +205,6 @@ export default function CatalogPage() {
   };
 
   const rawWorkTypes = toArray<WorkType>(workTypesRes);
-  const fabricTypes = toArray<FabricType>(fabricTypesRes);
   const models = toArray<CatalogModel>(modelsRes);
   const items = toArray<CatalogItem>(itemsRes);
   const motors = toArray<MotorType>(motorsRes);
@@ -251,7 +243,6 @@ export default function CatalogPage() {
 
   const tabData: Record<TabType, any[]> = {
     'work-types': workTypes,
-    'fabric-types': fabricTypes,
     models,
     items,
     motors: motorsWithUsage,
@@ -260,7 +251,6 @@ export default function CatalogPage() {
 
   const tabCountKnown: Record<TabType, boolean> = {
     'work-types': workTypesRes !== undefined,
-    'fabric-types': fabricTypesRes !== undefined,
     models: modelsRes !== undefined,
     items: itemsRes !== undefined,
     motors: motorsRes !== undefined,
@@ -272,16 +262,14 @@ export default function CatalogPage() {
 
   const tabColumns: Record<TabType, string[]> = {
     'work-types': ['id', 'name', 'pricing_unit', 'features', 'includes'],
-    'fabric-types': ['id', 'work_type_name', 'name'],
-    models: ['id', 'fabric_type_name', 'name'],
-    items: ['id', 'model_name', 'name', 'price_per_unit'],
+    models: ['id', 'work_type_name', 'name'],
+    items: ['id', 'work_type_name', 'model_name', 'name', 'price_per_unit'],
     motors: ['id', 'name', 'price_per_m2', 'used_by'],
     charges: ['id', 'name', 'kind', 'unit', 'price', 'description'],
   };
 
   const tabLoading: Record<TabType, boolean> = {
     'work-types': workTypesLoading,
-    'fabric-types': fabricTypesLoading,
     models: modelsLoading,
     items: itemsLoading,
     motors: motorsLoading,
@@ -321,7 +309,7 @@ export default function CatalogPage() {
     ...unitOptions,
   ], [unitOptions]);
 
-  // Preview for Catalog Item modal
+  // Preview for Option modal
   const previewModel = models.find((model) => String(model.id) === String(formData.model ?? ''));
   const previewName = String(formData.name ?? '');
   const previewPrice = String(formData.price_per_unit ?? '');
@@ -422,19 +410,19 @@ export default function CatalogPage() {
   const getTabLabel = (tab: TabType) => {
     const labels: Record<TabType, string> = {
       'work-types': 'Scopes of Work',
-      'fabric-types': 'Types of Work',
-      models: 'Models',
-      items: 'Catalog Items',
+      models: 'Styles',
+      items: 'Options',
       motors: 'Motors',
       charges: 'Charges',
     };
     return labels[tab];
   };
 
+  const getSingularLabel = (tab: TabType) => ({ 'work-types': 'Scope of Work', models: 'Style', items: 'Option', motors: 'Motor', charges: 'Charge' })[tab];
+
   const getTabIcon = (tab: TabType) => {
     const icons: Record<TabType, React.ReactNode> = {
       'work-types': <Layers className="w-4 h-4" />,
-      'fabric-types': <Package className="w-4 h-4" />,
       models: <Grid3X3 className="w-4 h-4" />,
       items: <FileText className="w-4 h-4" />,
       motors: <Zap className="w-4 h-4" />,
@@ -632,35 +620,31 @@ export default function CatalogPage() {
           showToast('Saved', 'success');
         }
         refetchCharges();
-      } else if (activeTab === 'fabric-types') {
-        if (!formData.name?.trim()) {
-          showToast('Name is required', 'error');
-          setSaving(false);
-          return;
-        }
-        if (editingItem) {
-          await catalogApi.updateFabricType(editingItem.id, { work_type: formData.work_type, name: formData.name });
-          showToast('Saved', 'success');
-        } else {
-          await catalogApi.createFabricType({ work_type: formData.work_type, name: formData.name });
-          showToast('Saved', 'success');
-        }
-        refetchFabricTypes();
       } else if (activeTab === 'models') {
+        if (!formData.work_type) {
+          showToast('Choose a scope of work', 'error');
+          setSaving(false);
+          return;
+        }
         if (!formData.name?.trim()) {
           showToast('Name is required', 'error');
           setSaving(false);
           return;
         }
         if (editingItem) {
-          await catalogApi.updateModel(editingItem.id, { fabric_type: formData.fabric_type, name: formData.name });
+          await catalogApi.updateModel(editingItem.id, { work_type: formData.work_type, name: formData.name });
           showToast('Saved', 'success');
         } else {
-          await catalogApi.createModel({ fabric_type: formData.fabric_type, name: formData.name });
+          await catalogApi.createModel({ work_type: formData.work_type, name: formData.name });
           showToast('Saved', 'success');
         }
-        refetchModels();
+        refetchStyles();
       } else if (activeTab === 'items') {
+        if (!formData.model) {
+          showToast('Choose a style', 'error');
+          setSaving(false);
+          return;
+        }
         if (!formData.name?.trim()) {
           showToast('Name is required', 'error');
           setSaving(false);
@@ -701,6 +685,8 @@ export default function CatalogPage() {
         if (data.features) errors.features = Array.isArray(data.features) ? data.features.join(' ') : String(data.features);
         if (data.motor_ids) errors.motor_ids = Array.isArray(data.motor_ids) ? data.motor_ids.join(' ') : String(data.motor_ids);
         if (data.charge_ids) errors.charge_ids = Array.isArray(data.charge_ids) ? data.charge_ids.join(' ') : String(data.charge_ids);
+        if (data.work_type) errors.general = String(data.work_type);
+        if (data.model) errors.general = String(data.model);
         if (data.name) errors.name = Array.isArray(data.name) ? data.name.join(' ') : String(data.name);
         if (data.pricing_unit) errors.pricing_unit = Array.isArray(data.pricing_unit) ? data.pricing_unit.join(' ') : String(data.pricing_unit);
         if (data.price) errors.price = Array.isArray(data.price) ? data.price.join(' ') : String(data.price);
@@ -724,17 +710,13 @@ export default function CatalogPage() {
         await catalogApi.deleteWorkType(deleteTarget.id);
         showToast('Scope of work deleted', 'success');
         refetchWorkTypes();
-      } else if (activeTab === 'fabric-types') {
-        await catalogApi.deleteFabricType(deleteTarget.id);
-        showToast('Type of work deleted', 'success');
-        refetchFabricTypes();
       } else if (activeTab === 'models') {
         await catalogApi.deleteModel(deleteTarget.id);
-        showToast('Model deleted', 'success');
-        refetchModels();
+        showToast('Style deleted', 'success');
+        refetchStyles();
       } else if (activeTab === 'items') {
         await catalogApi.deleteItem(deleteTarget.id);
-        showToast('Item deleted', 'success');
+        showToast('Option deleted', 'success');
         refetchItems();
       } else if (activeTab === 'motors') {
         await catalogApi.deleteMotor(deleteTarget.id);
@@ -825,7 +807,7 @@ export default function CatalogPage() {
                 {searchQuery.trim() ? (
                   <button type="button" onClick={() => setSearchQuery('')}>Clear search</button>
                 ) : (
-                  <button type="button" onClick={openCreate}>Add {getTabLabel(activeTab)}</button>
+                  <button type="button" onClick={openCreate}>Add {getSingularLabel(activeTab)}</button>
                 )}
               </div>
             ) : (
@@ -861,7 +843,7 @@ export default function CatalogPage() {
                           const isMoney = /price|rate|amount|charge|cost/i.test(column);
                           const isPrimary = column === primaryColumn;
                           const isCategory = column === 'name' && activeTab === 'items';
-                          const isRelation = column === 'work_type_name' || column === 'fabric_type_name';
+                          const isRelation = column === 'work_type_name';
                           const cellClasses = [
                             column === 'id' ? 'catalog__cell--id' : '',
                             isPrimary ? 'catalog__cell--primary' : '',
@@ -870,8 +852,8 @@ export default function CatalogPage() {
                           ].filter(Boolean).join(' ');
 
                           return (
-                            <td key={column} className={cellClasses} data-label={column.replaceAll('_', ' ')}>
-                              <span className="catalog__cell-label">{column.replaceAll('_', ' ')}</span>
+                            <td key={column} className={cellClasses} data-label={({ work_type_name: 'Scope of Work', model_name: 'Style', price_per_unit: 'Unit price' }[column] || column.replaceAll('_', ' '))}>
+                              <span className="catalog__cell-label">{({ work_type_name: 'Scope of Work', model_name: 'Style', price_per_unit: 'Unit price' }[column] || column.replaceAll('_', ' '))}</span>
 
                               {/* Scopes of Work Features Chips */}
                               {activeTab === 'work-types' && column === 'features' ? (
@@ -1012,7 +994,7 @@ export default function CatalogPage() {
           <span className="catalog__heading-icon" aria-hidden="true"><Tags /></span>
           <div>
             <h1>Catalog &amp; Pricing</h1>
-            <p>Manage catalog items, scopes of work, motors, charges, and pricing options</p>
+            <p>Manage scopes of work, styles, options, and pricing</p>
           </div>
         </div>
         <button
@@ -1020,7 +1002,7 @@ export default function CatalogPage() {
           onClick={openCreate}
           className="catalog__add-button"
         >
-          <Plus aria-hidden="true" /> <span>Add {getTabLabel(activeTab)}</span>
+          <Plus aria-hidden="true" /> <span>Add {getSingularLabel(activeTab)}</span>
         </button>
       </header>
 
@@ -1166,11 +1148,11 @@ export default function CatalogPage() {
             setWorkTypeWarning(null);
           }
         }}
-        title={`${editingItem ? 'Edit' : 'Add'} ${getTabLabel(activeTab)}`}
+        title={`${editingItem ? 'Edit' : 'Add'} ${getSingularLabel(activeTab)}`}
         maxWidth={activeTab === 'work-types' ? 'max-w-2xl' : 'max-w-lg'}
       >
         {activeTab === 'items' ? (
-          /* Catalog Item Form with Realtime Preview */
+          /* Option Form with Realtime Preview */
           <form
             id="catalog-item-form"
             onSubmit={(e) => {
@@ -1179,19 +1161,26 @@ export default function CatalogPage() {
             }}
             className="catalog-item-form"
           >
+            <div className="catalog-item-field">
+              <label>Scope of Work<span className="catalog-item-required" aria-hidden="true">*</span></label>
+              <SelectMenu value={String(formData.work_type ?? previewModel?.work_type ?? '')}
+                options={workTypes.map((scope) => ({ value: String(scope.id), label: scope.name }))}
+                onChange={(value) => setFormData({ ...formData, work_type: Number(value), model: undefined })}
+                placeholder="Choose scope of work" ariaLabel="Scope of Work" />
+            </div>
             <div className="catalog-item-field catalog-item-model-field">
               <div className="catalog-item-label-row">
-                <label id="catalog-item-model-label">Model<span className="catalog-item-required" aria-hidden="true">*</span></label>
+                <label id="catalog-item-model-label">Style<span className="catalog-item-required" aria-hidden="true">*</span></label>
                 {isFieldEdited('model', formData.model) && <span className="catalog-item-edited"><i />Edited</span>}
               </div>
               <SelectMenu
                 id="catalog-item-model"
                 value={String(formData.model ?? '')}
-                options={models.map((m) => ({ value: String(m.id), label: m.name, suffix: `#${m.id}` }))}
+                options={models.filter((style) => Number(style.work_type) === Number(formData.work_type ?? previewModel?.work_type)).map((style) => ({ value: String(style.id), label: style.name, suffix: `#${style.id}` }))}
                 onChange={(value) => setFormData({ ...formData, model: Number(value) })}
-                placeholder="Choose model"
-                ariaLabel="Model"
-                disabled={saving}
+                disabled={saving || !Number(formData.work_type ?? previewModel?.work_type)}
+                placeholder="Choose style"
+                ariaLabel="Style"
               />
             </div>
 
@@ -1239,7 +1228,7 @@ export default function CatalogPage() {
               <div className="catalog-item-preview-row" aria-hidden="true">
                 <span className="catalog-item-preview-model">
                   <span className="catalog-item-preview-model-icon"><Grid3X3 /></span>
-                  <span className={previewModel ? '' : 'is-placeholder'}>{previewModel?.name || 'Model'}</span>
+                  <span className={previewModel ? '' : 'is-placeholder'}>{previewModel?.name || 'Style'}</span>
                 </span>
                 {previewName ? (
                   <span
@@ -1678,48 +1667,20 @@ export default function CatalogPage() {
               </div>
             )}
 
-            {/* ── FABRIC TYPES MODAL ─────────────────────── */}
-            {activeTab === 'fabric-types' && (
+            {/* ── MODELS MODAL ───────────────────────────── */}
+            {activeTab === 'models' && (
               <div className="space-y-3">
                 <div>
                   <label className="block text-[13.5px] font-semibold text-slate-700 mb-1.5">
                     Scope of Work <span className="text-rose-500">*</span>
                   </label>
                   <SelectMenu
-                    id="fabric-type-work-type"
+                    id="model-fabric-type"
                     value={String(formData.work_type ?? '')}
-                    options={workTypes.map((wt) => ({ value: String(wt.id), label: wt.name }))}
+                    options={workTypes.map((scope) => ({ value: String(scope.id), label: scope.name }))}
                     onChange={(val) => setFormData({ ...formData, work_type: Number(val) })}
                     placeholder="Select Scope of Work"
                     ariaLabel="Scope of Work"
-                  />
-                </div>
-                <div>
-                  <FormInput
-                    label="Name"
-                    required
-                    value={formData.name || ''}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g. Linen"
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* ── MODELS MODAL ───────────────────────────── */}
-            {activeTab === 'models' && (
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-[13.5px] font-semibold text-slate-700 mb-1.5">
-                    Type of Work <span className="text-rose-500">*</span>
-                  </label>
-                  <SelectMenu
-                    id="model-fabric-type"
-                    value={String(formData.fabric_type ?? '')}
-                    options={fabricTypes.map((ft) => ({ value: String(ft.id), label: ft.name }))}
-                    onChange={(val) => setFormData({ ...formData, fabric_type: Number(val) })}
-                    placeholder="Select Type of Work"
-                    ariaLabel="Type of Work"
                   />
                 </div>
                 <div>
@@ -1776,7 +1737,7 @@ export default function CatalogPage() {
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title={`Delete ${getTabLabel(activeTab)}`}
+        title={`Delete ${getSingularLabel(activeTab)}`}
         message={`Are you sure you want to delete "${deleteTarget?.name || 'this item'}"? This action cannot be undone.`}
         confirmLabel="Delete"
       />

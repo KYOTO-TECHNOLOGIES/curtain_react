@@ -14,13 +14,14 @@ export interface ChargeLine {
 
 export interface SurfaceSpec {
   id?: number;
-  fabric_type: number;
+  fabric_type: number | null;
   fabric_type_name?: string;
   model: number;
   model_name?: string;
   catalog_item: number;
   catalog_item_name?: string;
   fabric_code: string;
+  fabrics?: SurfaceFabric[];
   unit_price_per_m2: string | number;
   fabric_total?: string;
   motor_control_type: 'manual' | 'motorized';
@@ -54,6 +55,15 @@ export interface SurfaceSpec {
   /** UI-only; catalog "other" charges selected on the surface. Folded into addon_* before saving. */
   other_charges?: OtherChargeSelection[];
   line_item_total?: string;
+}
+
+export interface SurfaceFabric {
+  id?: number;
+  client_id?: string;
+  code: string;
+  name: string;
+  photo?: string | null;
+  photo_url?: string | null;
 }
 
 export interface OtherChargeSelection {
@@ -125,6 +135,15 @@ export interface QuotationDetail {
 }
 
 export const quotationsApi = {
+  uploadFabricPhoto: (file: File, signal?: AbortSignal) => {
+    const data = new FormData();
+    data.append('image', file);
+    return api.post<{ id: string; url: string }>('quotations/fabric-photos/', data, {
+      headers: { 'Content-Type': 'multipart/form-data' }, signal,
+    });
+  },
+  fabricPhotoBlob: (id: string, signal?: AbortSignal) => api.get<Blob>(`quotations/fabric-photos/${id}/`, { responseType: 'blob', signal }),
+  deleteFabricPhoto: (id: string) => api.delete(`quotations/fabric-photos/${id}/`),
   list: (params?: any) => api.get<QuotationListItem[]>('quotations/', { params: { ...params } }),
   stats: () => api.get<QuotationStats>('quotations/stats/'),
   get: (id: string | number) => api.get<QuotationDetail>(`quotations/${id}/`),

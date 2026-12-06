@@ -18,12 +18,13 @@ import type {
   CatalogItem,
   CatalogModel,
   ChargeTemplate,
-  FabricType,
   MotorType,
   WorkTypeFeatures,
   WorkType,
 } from '../../../api/catalog';
-import type { SurfaceSpec } from '../../../api/quotations';
+import type { SurfaceSpec, SurfaceFabric } from '../../../api/quotations';
+import { SurfaceFabricsEditor } from './SurfaceFabrics';
+import { fabricRows } from './surfaceFabricState';
 import {
   calculateSurfacePricing,
   pricingRate,
@@ -48,7 +49,6 @@ interface Props {
   surface: BuilderSurface;
   isB2B?: boolean;
   showTotal?: boolean;
-  fabricTypes: FabricType[];
   models: CatalogModel[];
   items: CatalogItem[];
   motors: MotorType[];
@@ -62,15 +62,11 @@ interface Props {
   fieldErrors?: Record<string, string>;
   onDelete: () => void;
   onUpdateSpec: (updates: Partial<SurfaceSpec>) => void;
+  onUpdateFabrics: (update: (current: SurfaceFabric[]) => SurfaceFabric[]) => void;
+  onPhotoUploaded: (id: string) => void;
+  onPhotoPendingChange: (delta: number) => void;
   onUpdateSurface?: (updates: Partial<BuilderSurface>) => void;
   calculateTotal: (spec: SurfaceSpec, widthCm: number, heightCm: number) => string;
-}
-
-function getModelFabricTypeId(model: CatalogModel): number {
-  const raw = typeof model.fabric_type === 'object' && model.fabric_type !== null
-    ? (model.fabric_type as any).id
-    : model.fabric_type;
-  return Number(raw) || 0;
 }
 
 function getItemModelId(item: CatalogItem): number {
@@ -223,7 +219,6 @@ export default function BuilderSurfaceCard({
   surface,
   isB2B = false,
   showTotal = true,
-  fabricTypes,
   models,
   items,
   motors,
@@ -237,6 +232,9 @@ export default function BuilderSurfaceCard({
   fieldErrors = {},
   onDelete,
   onUpdateSpec,
+  onUpdateFabrics,
+  onPhotoUploaded,
+  onPhotoPendingChange,
   onUpdateSurface,
   calculateTotal,
 }: Props) {
@@ -278,11 +276,7 @@ export default function BuilderSurfaceCard({
   }[surface.surface_type] || capitalizeDisplay(surface.surface_type.replace(/_/g, ' '));
   const surfaceLabel = surface.surface_name ? `${surface.surface_name} · ${surfaceTypeLabel}` : surfaceTypeLabel;
 
-  const selectedFabricId = Number(surface.spec.fabric_type) || 0;
-  const selectedFabric = fabricTypes.find((f) => Number(f.id) === selectedFabricId);
-  const filteredModels = selectedFabricId
-    ? models.filter((m) => getModelFabricTypeId(m) === selectedFabricId)
-    : [];
+  const filteredModels = models;
   const selectedModel = filteredModels.find((m) => Number(m.id) === Number(surface.spec.model));
   const selectedModelId = selectedModel ? Number(selectedModel.id) : 0;
   const filteredItems = selectedModelId
@@ -293,7 +287,7 @@ export default function BuilderSurfaceCard({
   const selectedMotor = surface.spec.motor_type ? motors.find((m) => m.id === surface.spec.motor_type) : null;
 
   useEffect(() => {
-    if (!selectedFabricId || models.length === 0) return;
+    if (!workTypeId || models.length === 0) return;
 
     if (filteredModels.length === 0) {
       if (Number(surface.spec.model) !== 0 || Number(surface.spec.catalog_item) !== 0) {
@@ -333,7 +327,7 @@ export default function BuilderSurfaceCard({
       });
     }
   }, [
-    selectedFabricId,
+    workTypeId,
     surface.spec.model,
     surface.spec.catalog_item,
     models,
@@ -345,17 +339,13 @@ export default function BuilderSurfaceCard({
   ]);
 
   const summaries = [
-    selectedFabric?.name || selectedModel?.name || selectedItem?.name,
+    selectedModel?.name || selectedItem?.name,
     capitalizeDisplay(surface.spec.motor_control_type),
     surface.spec.smart_integration ? 'Smart' : null,
     surface.spec.pelmet_enabled ? 'Pelmet' : null,
     surface.spec.addon_label ? `+${surface.spec.addon_label}` : null,
   ].filter(Boolean) as string[];
 
-  const fabricOptions: SelectOption[] = fabricTypes.map((item) => ({
-    value: String(item.id),
-    label: item.name,
-  }));
   const modelOptions: SelectOption[] = filteredModels.map((item) => ({
     value: String(item.id),
     label: item.name,
@@ -530,36 +520,7 @@ export default function BuilderSurfaceCard({
               <span>Product</span>
             </h3>
             <div className="qbc-product-grid">
-              <Field id={`fabric-${safeId}`} label="Type of Work" error={fieldErrors.fabric_type}>
-                <SelectMenu
-                  id={`fabric-${safeId}`}
-                  value={selectedFabricId ? String(selectedFabricId) : ''}
-                  options={fabricOptions}
-                  onChange={(value) => {
-                    const nextFabricId = Number(value);
-                    const nextModels = models.filter((m) => getModelFabricTypeId(m) === nextFabricId);
-                    const nextModel =
-                      nextModels.find((m) => items.some((i) => getItemModelId(i) === Number(m.id))) ||
-                      nextModels[0];
-                    const nextItems = nextModel
-                      ? items.filter((i) => getItemModelId(i) === Number(nextModel.id))
-                      : [];
-                    const nextItem = nextItems[0];
-                    onUpdateSpec({
-                      fabric_type: nextFabricId,
-                      model: nextModel ? Number(nextModel.id) : 0,
-                      catalog_item: nextItem ? Number(nextItem.id) : 0,
-                      unit_price_per_m2: nextItem ? String(nextItem.price_per_unit ?? '0') : '0',
-                    });
-                  }}
-                  ariaLabel="Type of Work"
-                  showPlaceholderOnEmpty
-                  disabled={fabricOptions.length === 0}
-                  placeholder={fabricOptions.length ? 'Select type of work' : 'No type of works available'}
-                  emptyMessage="No type of works available"
-                />
-              </Field>
-              <Field id={`model-${safeId}`} label="Model" error={fieldErrors.model}>
+              <Field id={`model-${safeId}`} label="Style" error={fieldErrors.model}>
                 <SelectMenu
                   id={`model-${safeId}`}
                   value={selectedModelId ? String(selectedModelId) : ''}
@@ -574,18 +535,18 @@ export default function BuilderSurfaceCard({
                       unit_price_per_m2: nextItem ? String(nextItem.price_per_unit ?? '0') : '0',
                     });
                   }}
-                  ariaLabel="Model"
+                  ariaLabel="Style"
                   showPlaceholderOnEmpty
-                  placeholder={modelOptions.length ? 'Select model' : 'No model available'}
-                  emptyMessage="No model available under this type of work"
+                  placeholder={modelOptions.length ? 'Select style' : 'No styles available'}
+                  emptyMessage="No styles available under this scope of work"
                 />
-                {selectedFabricId > 0 && modelOptions.length === 0 && (
+                {workTypeId && modelOptions.length === 0 && (
                   <span className="text-xs text-amber-600 font-medium mt-1 block">
-                    No model available under this type of work
+                    No styles available under this scope of work
                   </span>
                 )}
               </Field>
-              <Field id={`item-${safeId}`} label="Item" error={fieldErrors.catalog_item}>
+              <Field id={`item-${safeId}`} label="Option" error={fieldErrors.catalog_item}>
                 <SelectMenu
                   id={`item-${safeId}`}
                   value={selectedItemId ? String(selectedItemId) : ''}
@@ -597,21 +558,21 @@ export default function BuilderSurfaceCard({
                       unit_price_per_m2: chosen?.price_per_unit || surface.spec.unit_price_per_m2,
                     });
                   }}
-                  ariaLabel="Item"
+                  ariaLabel="Option"
                   showOptionSuffix
                   showPlaceholderOnEmpty
-                  placeholder={itemOptions.length ? 'Select item' : 'No item available'}
+                  placeholder={itemOptions.length ? 'Select option' : 'No options available'}
                   emptyMessage={
                     modelOptions.length === 0
-                      ? 'No model or item available under this type of work'
-                      : 'No item available under this model'
+                      ? 'No styles or options available under this scope of work'
+                      : 'No options available under this style'
                   }
                 />
-                {selectedFabricId > 0 && itemOptions.length === 0 && (
+                {workTypeId && itemOptions.length === 0 && (
                   <span className="text-xs text-amber-600 font-medium mt-1 block">
                     {modelOptions.length === 0
-                      ? 'No item available under this type of work'
-                      : 'No item available under this model'}
+                      ? 'No options available under this scope of work'
+                      : 'No options available under this style'}
                   </span>
                 )}
               </Field>
@@ -619,22 +580,6 @@ export default function BuilderSurfaceCard({
 
             {/* Fabric pricing from catalog, optional custom code, special requirements */}
             <div className="qbc-product-grid mt-3">
-              <Field
-                id={`fabric-code-${safeId}`}
-                label="Custom Fabric Code"
-                hint="Optional"
-                error={fieldErrors.fabric_code}
-              >
-                <input
-                  id={`fabric-code-${safeId}`}
-                  type="text"
-                  autoComplete="off"
-                  value={surface.spec.fabric_code || ''}
-                  onChange={(event) => onUpdateSpec({ fabric_code: event.target.value })}
-                  placeholder="e.g. FB-2041"
-                  className="qbc-input"
-                />
-              </Field>
               <PriceField id={`catalog-unit-price-${safeId}`} label={`Unit Rate (${unitLabel})`} hint={isB2B ? 'B2B quotation rate' : 'From catalog'} value={rateValue('fabric', baseFabricRate)} readOnly={!isB2B} onChange={(value) => updateRate('fabric', value)} error={fieldErrors.price_overrides || fieldErrors.unit_price_per_m2} />
               <Field id={`fabric-total-${safeId}`} label="Fabric Total" hint={fabricFormula}>
                 <div className="qbc-price-control bg-slate-50 border-slate-200">
@@ -649,6 +594,9 @@ export default function BuilderSurfaceCard({
                 </div>
               </Field>
             </div>
+            <SurfaceFabricsEditor fabrics={fabricRows(surface.spec.fabrics, surface.spec.fabric_code)}
+              onUpdate={onUpdateFabrics} onPhotoUploaded={onPhotoUploaded} onPendingChange={onPhotoPendingChange}
+              error={fieldErrors.fabrics || fieldErrors.fabric_code} />
             <div className="mt-3">
               <Field id={`special-requirements-${safeId}`} label="Special Requirements" hint="Optional">
                 <textarea

@@ -529,7 +529,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
                 setSearchTerm('');
                 searchInputRef.current?.focus();
               }}
-              aria-label="Clear model search"
+              aria-label="Clear search"
             >
               <X aria-hidden="true" />
             </button>
@@ -677,7 +677,7 @@ export const SelectMenu: React.FC<SelectMenuProps> = ({
                   setSearchTerm('');
                   searchInputRef.current?.focus();
                 }}
-                aria-label="Clear model search"
+                aria-label="Clear search"
               >
                 <X aria-hidden="true" />
               </button>
