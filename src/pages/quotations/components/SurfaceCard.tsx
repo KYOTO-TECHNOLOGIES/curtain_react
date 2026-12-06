@@ -18,6 +18,8 @@ import {
 } from '../../../lib/quotationPricing';
 
 export interface Surface {
+  work_type?: number | null;
+  work_type_name?: string;
   surface_name?: string;
   width_cm?: number | string;
   height_cm?: number | string;
@@ -200,7 +202,7 @@ export default function SurfaceCard({
   ]);
 
   if (isEditing && onChangeSurface && onUpdateSpec) {
-    // Build select options filtered by current Fabric Type -> Model
+    // Build select options filtered by current Type of Work -> Model
     const fabricOptions = fabricTypes.map((f: any) => ({
       value: String(f.id),
       label: f.name,
@@ -319,7 +321,7 @@ export default function SurfaceCard({
             <span className="text-sm font-bold text-slate-800">{areaM2.toFixed(2)} m²</span>
           </div>
 
-          {/* Spec: Fabric Type, Model, Item */}
+          {/* Spec: Type of Work, Model, Item */}
           <div className="border-t border-dashed border-slate-200 pt-4">
             <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[#2F5D8F]"></span>
@@ -327,7 +329,7 @@ export default function SurfaceCard({
             </h4>
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Fabric Type</label>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Type of Work</label>
                 <SelectMenu
                   value={selectedFabricId ? String(selectedFabricId) : ''}
                   options={fabricOptions}
@@ -348,11 +350,11 @@ export default function SurfaceCard({
                       unit_price_per_m2: nextItem ? String(nextItem.price_per_unit ?? '0') : '0',
                     });
                   }}
-                  ariaLabel="Fabric Type"
+                  ariaLabel="Type of Work"
                   showPlaceholderOnEmpty
                   disabled={fabricOptions.length === 0}
-                  placeholder={fabricOptions.length ? 'Select' : 'No fabric types available'}
-                  emptyMessage="No fabric types available"
+                  placeholder={fabricOptions.length ? 'Select' : 'No types of work available'}
+                  emptyMessage="No types of work available"
                 />
               </div>
               <div>
@@ -373,11 +375,11 @@ export default function SurfaceCard({
                   ariaLabel="Model"
                   showPlaceholderOnEmpty
                   placeholder={modelOptions.length ? 'Select' : 'No model available'}
-                  emptyMessage="No model available under this fabric type"
+                  emptyMessage="No model available under this type of work"
                 />
                 {selectedFabricId > 0 && modelOptions.length === 0 && (
                   <p className="mt-1.5 text-xs font-medium text-amber-600">
-                    No model available under this fabric type
+                    No model available under this type of work
                   </p>
                 )}
               </div>
@@ -399,14 +401,14 @@ export default function SurfaceCard({
                   placeholder={itemOptions.length ? 'Select' : 'No item available'}
                   emptyMessage={
                     modelOptions.length === 0
-                      ? 'No model or item available under this fabric type'
+                      ? 'No model or item available under this type of work'
                       : 'No item available under this model'
                   }
                 />
                 {selectedFabricId > 0 && itemOptions.length === 0 && (
                   <p className="mt-1.5 text-xs font-medium text-amber-600">
                     {modelOptions.length === 0
-                      ? 'No item available under this fabric type'
+                      ? 'No item available under this type of work'
                       : 'No item available under this model'}
                   </p>
                 )}
@@ -740,6 +742,7 @@ export default function SurfaceCard({
               <span className="qd-surface-name">
                 {surface.surface_name || 'Unnamed Surface'}
               </span>
+              {surface.work_type_name && <span className="qd-dim-chip">{surface.work_type_name}</span>}
               {dims && <span className="qd-dim-chip">{dims}</span>}
             </div>
 

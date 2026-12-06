@@ -3,6 +3,7 @@ import type { AppointmentListItem, AppointmentStats } from '../../types';
 import { CustomerCell } from './CustomerCell';
 import { BookingCell } from './BookingCell';
 import { AssigneeCell } from './AssigneeCell';
+import { needsTodayStatusAttention } from './detail/helpers';
 import { StatusBadge } from './StatusBadge';
 import { RowActions } from './RowActions';
 import { StatusHeaderFilter } from '../ui/StatusHeaderFilter';
@@ -155,7 +156,12 @@ export const AppointmentTable: React.FC<AppointmentTableProps> = ({
       sortable: false,
       size: 'cap',
       className: 'apt-col-assignee',
-      render: (a) => <AssigneeCell assigneeName={a.assigned_to_name} />,
+      render: (a) => (
+        <AssigneeCell
+          assigneeName={a.assigned_to_name ?? a.assignee_name}
+          showAttentionDot={needsTodayStatusAttention(a)}
+        />
+      ),
     },
     {
       key: 'status',

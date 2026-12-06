@@ -1353,3 +1353,4 @@
 .qd-line-breakdown dd { margin: 0; white-space: nowrap; font-weight: 600; color: #334155; font-variant-numeric: tabular-nums; }
 .qd-line-breakdown h4 { margin: 14px 0 9px; border-top: 1px solid #f1f5f9; padding-top: 12px; font-size: 12px; font-weight: 700; color: #2f5d8f; }
 @media (max-width: 640px) { .qd-area-right { flex-wrap: wrap; } .qd-line-breakdown dl > div { gap: 10px; } }
+.qd-pricing-preview{margin-left:auto;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-size:10.5px;font-weight:650;letter-spacing:.04em;white-space:nowrap}

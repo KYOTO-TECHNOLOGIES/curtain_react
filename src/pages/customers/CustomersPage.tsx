@@ -1,23 +1,50 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import type { CSSProperties } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Plus, Search, SearchX, Pencil, Trash2, Loader2, MapPin, User, UserRound, UserPlus, Mail,
-  Globe, Building2, CheckCircle2, UsersRound, X, Copy, Check, ContactRound, Keyboard, AlertCircle,
+  AlertCircle,
+  Building2,
+  CalendarPlus,
+  FilePlus,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Copy,
+  Download,
+  Globe,
+  Loader2,
+  Mail,
+  MapPin,
+  Pencil,
+  RotateCcw,
+  Search,
+  Trash2,
+  User,
+  UserCheck,
+  UserPlus,
+  UserRound,
+  UserX,
+  X,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { customersApi } from '../../api/customers';
 import type { Customer, UpdateCustomerRequest } from '../../types';
 import Modal, { ConfirmModal } from '../../components/ui/Modal';
 import { FlagAE } from '../../components/appointments/countryData';
 import { useToast } from '../../components/ui/Toast';
 import { customerSchema, type CustomerFormValues } from '../../lib/validationSchemas';
+import { DataTable, type DataTableColumn, type SortDirection } from '../../components/ui/DataTable';
+import { StatusSummary } from '../../components/appointments/StatusSummary';
+import type { StatusConfigItem } from '../../components/appointments/StatusStatCard';
+import { SelectMenu, type SelectOption } from '../../components/ui/SelectMenu';
 import { Pagination } from '../../components/ui/Pagination';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { usePagination } from '../../hooks/usePagination';
+import { useSlashShortcut } from '../../hooks/useSlashShortcut';
+import '../../components/appointments/AppointmentHeader.css';
+import '../../components/appointments/FilterBar.css';
 import './CustomersPage.css';
 import './CustomerFormModal.css';
 
@@ -45,18 +72,29 @@ function CustomerFormField({
     <div className={`customer-form-field${className ? ` ${className}` : ''}${error ? ' has-error' : ''}`}>
       <div className="customer-form-field__label-row">
         <label htmlFor={id}>
-          {label}{required && <span className="customer-form-field__required" aria-hidden="true">*</span>}
+          {label}
+          {required && <span className="customer-form-field__required" aria-hidden="true">*</span>}
         </label>
-        {edited && <span className="customer-form-field__edited"><i aria-hidden="true" />Edited</span>}
+        {edited && (
+          <span className="customer-form-field__edited">
+            <i aria-hidden="true" />
+            Edited
+          </span>
+        )}
         {!required && <span className="customer-form-field__optional">Optional</span>}
       </div>
       {children}
-      {error && <p className="customer-form-field__error" id={errorId} role="alert"><AlertCircle aria-hidden="true" />{error}</p>}
+      {error && (
+        <p className="customer-form-field__error" id={errorId} role="alert">
+          <AlertCircle aria-hidden="true" />
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
-const customerAvatarPalette = [
+const CUSTOMER_AVATAR_PALETTE = [
   { color: '#2F5D8F', tint: '#EEF4FA', ink: '#2F5D8F' },
   { color: '#10B981', tint: '#E8F8F2', ink: '#047857' },
   { color: '#F97316', tint: '#FFF4EA', ink: '#C2410C' },
@@ -68,10 +106,10 @@ const customerAvatarPalette = [
 ];
 
 function getCustomerColor(id: number) {
-  const hash = String(id).split('').reduce((value, character) => (
-    (value * 31 + character.charCodeAt(0)) | 0
-  ), 0);
-  return customerAvatarPalette[Math.abs(hash) % customerAvatarPalette.length];
+  const hash = String(id)
+    .split('')
+    .reduce((value, character) => (value * 31 + character.charCodeAt(0)) | 0, 0);
+  return CUSTOMER_AVATAR_PALETTE[Math.abs(hash) % CUSTOMER_AVATAR_PALETTE.length];
 }
 
 function getCustomerInitials(firstName: string, lastName: string) {
@@ -80,134 +118,302 @@ function getCustomerInitials(firstName: string, lastName: string) {
   return `${first.slice(0, 1)}${last.slice(0, 1)}`.toUpperCase() || 'C';
 }
 
+const CUSTOMER_SEGMENT_CONFIGS: StatusConfigItem[] = [
+  {
+    key: 'active',
+    label: 'Active',
+    color: '#10B981',
+    tintBg: '#E8F8F2',
+    borderHover: 'rgba(16, 185, 129, 0.32)',
+    glow: 'rgba(16, 185, 129, 0.22)',
+    icon: UserCheck,
+    ariaLabel: 'active customers',
+  },
+  {
+    key: 'business',
+    label: 'Business',
+    color: '#8B5CF6',
+    tintBg: '#F3E8FD',
+    borderHover: 'rgba(139, 92, 246, 0.32)',
+    glow: 'rgba(139, 92, 246, 0.22)',
+    icon: Building2,
+    ariaLabel: 'business customers',
+  },
+  {
+    key: 'individual',
+    label: 'Individual',
+    color: '#2F5D8F',
+    tintBg: '#EEF4FA',
+    borderHover: 'rgba(47, 93, 143, 0.32)',
+    glow: 'rgba(47, 93, 143, 0.22)',
+    icon: UserRound,
+    ariaLabel: 'individual customers',
+  },
+  {
+    key: 'inactive',
+    label: 'Inactive',
+    color: '#64748B',
+    tintBg: '#F1F5F9',
+    borderHover: 'rgba(100, 116, 139, 0.32)',
+    glow: 'rgba(100, 116, 139, 0.22)',
+    icon: UserX,
+    ariaLabel: 'inactive customers',
+  },
+];
+
 export default function CustomersPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const tableScrollRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const initialCustomerIds = useRef<Set<number>>(new Set());
-  const initialRowsCaptured = useRef(false);
-  const initialRowsTimer = useRef<number | undefined>(undefined);
-  const [tableScrollPosition, setTableScrollPosition] = useState({ hasScrolled: false, atEnd: true });
-  const [initialRowsFinished, setInitialRowsFinished] = useState(false);
+
   const [copiedValue, setCopiedValue] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [accountTypeFilter, setAccountTypeFilter] = useState('');
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [isClearSpinning, setIsClearSpinning] = useState(false);
+  const [rollTrigger, setRollTrigger] = useState(0);
+  const [sortKey, setSortKey] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(null);
   const pagination = usePagination();
 
-  useEffect(() => {
-    const element = tableScrollRef.current;
-    if (!element) return;
-    const updateScrollPosition = () => setTableScrollPosition({
-      hasScrolled: element.scrollLeft > 0,
-      atEnd: element.scrollLeft + element.clientWidth >= element.scrollWidth - 1,
-    });
-    updateScrollPosition();
-    element.addEventListener('scroll', updateScrollPosition, { passive: true });
-    window.addEventListener('resize', updateScrollPosition);
-    return () => {
-      element.removeEventListener('scroll', updateScrollPosition);
-      window.removeEventListener('resize', updateScrollPosition);
-    };
-  }, []);
+  useSlashShortcut(searchInputRef);
 
   // Debounce search for backend call
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchQuery);
-    }, 400);
+    }, 250);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Reset page when search changes
+  // Reset pagination when filters change
   useEffect(() => {
     pagination.resetPage();
-  }, [debouncedSearch]);
+  }, [debouncedSearch, statusFilter, accountTypeFilter]);
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-
-  const form = useForm<CustomerFormValues>({
-    resolver: zodResolver(customerSchema),
-    defaultValues: {
-      first_name: '', last_name: '', email: '', phone: '',
-      company_name: '', address_line_1: '', address_line_2: '', city: '', country: '', notes: ''
-    }
-  });
-
-  const { register, handleSubmit, reset, formState: { errors } } = form;
-  const currentFormValues = form.watch();
-
-  const { data: customersRes, isLoading, refetch } = useQuery({
+  const {
+    data: customersRes,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['customers', debouncedSearch, pagination.currentPage, pagination.pageSize],
-    queryFn: () => customersApi.list({
-      search: debouncedSearch || undefined,
-      limit: pagination.limit,
-      offset: pagination.offset,
-    })
+    queryFn: () =>
+      customersApi.list({
+        search: debouncedSearch || undefined,
+        limit: pagination.limit,
+        offset: pagination.offset,
+      }),
   });
 
-  const { items: customers, totalCount }: { items: Customer[]; totalCount: number } = useMemo(() => {
+  const { items: rawCustomers, totalCount } = useMemo(() => {
     const raw = customersRes?.data;
     if (raw && typeof raw === 'object' && !Array.isArray(raw) && Array.isArray((raw as any).results)) {
       return { items: (raw as any).results as Customer[], totalCount: (raw as any).count as number };
     }
-    if (Array.isArray(raw)) return { items: raw as Customer[], totalCount: raw.length };
-    if (Array.isArray(customersRes)) return { items: customersRes as unknown as Customer[], totalCount: (customersRes as any).length };
+    if (Array.isArray(raw)) return { items: raw, totalCount: raw.length };
+    if (Array.isArray(customersRes)) {
+      return { items: customersRes as unknown as Customer[], totalCount: (customersRes as any).length };
+    }
     return { items: [] as Customer[], totalCount: 0 };
   }, [customersRes]);
-  const loading = isLoading;
+
+  // Client-side filter for account type and status on loaded page
+  const filteredCustomers = useMemo(() => {
+    return rawCustomers.filter((customer) => {
+      const isBusiness = Boolean(customer.company_name?.trim());
+      if (accountTypeFilter === 'business' && !isBusiness) return false;
+      if (accountTypeFilter === 'individual' && isBusiness) return false;
+
+      const isActive = customer.is_active !== false;
+      if (statusFilter === 'active' && !isActive) return false;
+      if (statusFilter === 'inactive' && isActive) return false;
+
+      return true;
+    });
+  }, [rawCustomers, accountTypeFilter, statusFilter]);
+
+  const sortedCustomers = useMemo(() => {
+    if (!sortKey || !sortDirection) return filteredCustomers;
+    return [...filteredCustomers].sort((a, b) => {
+      let comparison = 0;
+      switch (sortKey) {
+        case 'id':
+          comparison = Number(a.id) - Number(b.id);
+          break;
+        case 'customer':
+          comparison = (a.full_name || `${a.first_name} ${a.last_name}`).localeCompare(
+            b.full_name || `${b.first_name} ${b.last_name}`
+          );
+          break;
+        case 'created':
+          comparison =
+            new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+          break;
+        default:
+          comparison = 0;
+      }
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+  }, [filteredCustomers, sortKey, sortDirection]);
 
   useEffect(() => {
-    if (!loading && customersRes && !initialRowsCaptured.current) {
-      initialRowsCaptured.current = true;
-      initialCustomerIds.current = new Set(customers.map((customer) => customer.id));
-      initialRowsTimer.current = window.setTimeout(() => setInitialRowsFinished(true), 800);
-    }
-  }, [customers, customersRes, loading]);
+    setRollTrigger((prev) => prev + 1);
+  }, [totalCount, sortedCustomers.length]);
 
-  useEffect(() => () => {
-    if (initialRowsTimer.current !== undefined) window.clearTimeout(initialRowsTimer.current);
-  }, []);
-
-  useEffect(() => {
-    const handleSearchShortcut = (event: KeyboardEvent) => {
-      if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey) return;
-      const target = event.target;
-      if (
-        target instanceof HTMLElement
-        && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
-      ) return;
-      event.preventDefault();
-      searchInputRef.current?.focus();
+  const segmentCounts = useMemo(() => {
+    const active = rawCustomers.filter((c) => c.is_active !== false).length;
+    const inactive = rawCustomers.filter((c) => c.is_active === false).length;
+    const business = rawCustomers.filter((c) => Boolean(c.company_name?.trim())).length;
+    const individual = rawCustomers.filter((c) => !c.company_name?.trim()).length;
+    return {
+      total: rawCustomers.length,
+      by_status: {
+        active,
+        business,
+        individual,
+        inactive,
+      },
     };
-    window.addEventListener('keydown', handleSearchShortcut);
-    return () => window.removeEventListener('keydown', handleSearchShortcut);
-  }, []);
+  }, [rawCustomers]);
+
+  const activeSegmentKey = statusFilter || accountTypeFilter || '';
+
+  const handleSegmentSelect = (key: string) => {
+    if (!key) {
+      setStatusFilter('');
+      setAccountTypeFilter('');
+      return;
+    }
+    if (key === 'active' || key === 'inactive') {
+      setAccountTypeFilter('');
+      setStatusFilter((prev) => (prev === key ? '' : key));
+    } else if (key === 'business' || key === 'individual') {
+      setStatusFilter('');
+      setAccountTypeFilter((prev) => (prev === key ? '' : key));
+    }
+  };
+
+  const handleSort = (key: string) => {
+    if (sortKey !== key) {
+      setSortKey(key);
+      setSortDirection('asc');
+    } else if (sortDirection === 'asc') {
+      setSortDirection('desc');
+    } else {
+      setSortKey(null);
+      setSortDirection(null);
+    }
+  };
+
+  const isFiltered = Boolean(searchQuery.trim() || statusFilter || accountTypeFilter);
+
+  const handleClearFilters = () => {
+    setIsClearSpinning(true);
+    setSearchQuery('');
+    setDebouncedSearch('');
+    setStatusFilter('');
+    setAccountTypeFilter('');
+    window.setTimeout(() => setIsClearSpinning(false), 300);
+  };
+
+  const handleExportCsv = () => {
+    if (sortedCustomers.length === 0) {
+      showToast('No customers to export', 'info');
+      return;
+    }
+    const headers = ['ID', 'Name', 'Company', 'Phone', 'Email', 'City', 'Country', 'Status', 'Created'];
+    const escapeCell = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const rows = sortedCustomers.map((c) => [
+      String(c.id),
+      c.full_name || `${c.first_name} ${c.last_name}`.trim(),
+      c.company_name || '',
+      c.phone || '',
+      c.email || '',
+      c.city || '',
+      c.country || '',
+      c.is_active !== false ? 'Active' : 'Inactive',
+      c.created_at ? new Date(c.created_at).toISOString().slice(0, 10) : '',
+    ]);
+    const csv = [headers, ...rows].map((row) => row.map(escapeCell).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `customers-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${sortedCustomers.length} customer${sortedCustomers.length === 1 ? '' : 's'}`, 'success');
+  };
+
+  // Modal State
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors },
+  } = useForm<CustomerFormValues>({
+    resolver: zodResolver(customerSchema),
+    defaultValues: {
+      first_name: '',
+      last_name: '',
+      email: '',
+      phone: '',
+      company_name: '',
+      address_line_1: '',
+      address_line_2: '',
+      city: '',
+      country: '',
+      notes: '',
+    },
+  });
+  const currentFormValues = watch();
 
   const copyCustomerValue = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedValue(value);
-      showToast('Copied');
-      window.setTimeout(() => setCopiedValue((current) => current === value ? '' : current), 1400);
+      showToast('Copied to clipboard', 'info');
+      window.setTimeout(() => setCopiedValue((current) => (current === value ? '' : current)), 1400);
     } catch {
       showToast('Could not copy to clipboard', 'error');
     }
   };
 
-  const load = () => {
-    refetch();
+  const handleCreateAppointmentForCustomer = (customer: Customer) => {
+    navigate('/appointments/create', {
+      state: {
+        lookupResult: { found: true, customer },
+        lookupQuery: customer.phone || customer.email || '',
+        lookupType: customer.phone ? 'phone' : 'email',
+      },
+    });
   };
 
   const openCreate = () => {
     setEditingCustomer(null);
     reset({
-      first_name: '', last_name: '', email: '', phone: '',
-      company_name: '', address_line_1: '', address_line_2: '', city: '', country: '', notes: ''
+      first_name: '',
+      last_name: '',
+      email: '',
+      phone: '',
+      company_name: '',
+      address_line_1: '',
+      address_line_2: '',
+      city: '',
+      country: '',
+      notes: '',
     });
     setFormOpen(true);
   };
@@ -224,7 +430,7 @@ export default function CustomersPage() {
       address_line_2: c.address_line_2 || '',
       city: c.city || '',
       country: c.country || '',
-      notes: c.notes || ''
+      notes: c.notes || '',
     });
     setFormOpen(true);
   };
@@ -240,7 +446,8 @@ export default function CustomersPage() {
         showToast('Customer created successfully');
       }
       setFormOpen(false);
-      load();
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      void refetch();
     } catch (err: any) {
       showToast(err?.response?.data?.detail || 'Operation failed', 'error');
     }
@@ -254,281 +461,537 @@ export default function CustomersPage() {
       await customersApi.delete(deleteTarget.id);
       showToast('Customer deleted');
       setDeleteTarget(null);
-      load();
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      void refetch();
     } catch {
       showToast('Failed to delete customer', 'error');
     }
     setDeleting(false);
   };
 
-  const filtered = customers;
-  const isSearchActive = Boolean(debouncedSearch.trim());
-  const customerCountLabel = isSearchActive
-    ? `Showing ${filtered.length} of ${totalCount}`
-    : `${totalCount} ${totalCount === 1 ? 'customer' : 'customers'}`;
-  const modalAvatarColor = editingCustomer ? getCustomerColor(editingCustomer.id) : null;
-  const customerModalBadge = editingCustomer && modalAvatarColor ? (
-    <span
-      className="customer-modal-avatar"
-      style={{
-        '--customer-accent': modalAvatarColor.color,
-        '--customer-tint': modalAvatarColor.tint,
-        '--customer-ink': modalAvatarColor.ink,
-      } as CSSProperties}
-      aria-hidden="true"
-    >
-      {getCustomerInitials(editingCustomer.first_name, editingCustomer.last_name) || <UserRound />}
-    </span>
-  ) : (
-    <span className="customer-modal-icon-badge" aria-hidden="true"><UserPlus /></span>
+  const accountTypeOptions: SelectOption[] = useMemo(
+    () => [
+      { value: '', label: 'All Accounts', count: rawCustomers.length },
+      {
+        value: 'business',
+        label: 'Business',
+        dotColor: '#8B5CF6',
+        count: segmentCounts.by_status.business,
+      },
+      {
+        value: 'individual',
+        label: 'Individual',
+        dotColor: '#2F5D8F',
+        count: segmentCounts.by_status.individual,
+      },
+    ],
+    [rawCustomers.length, segmentCounts]
   );
 
-  return (
-    <div className="customers-page">
-      <header className="customers-page__header customers-page__enter">
-        <div className="customers-page__title-row">
-          <span className="customers-page__title-icon" aria-hidden="true">
-            <ContactRound />
+  const statusOptions: SelectOption[] = useMemo(
+    () => [
+      { value: '', label: 'All Status', count: rawCustomers.length },
+      {
+        value: 'active',
+        label: 'Active',
+        dotColor: '#10B981',
+        count: segmentCounts.by_status.active,
+      },
+      {
+        value: 'inactive',
+        label: 'Inactive',
+        dotColor: '#64748B',
+        count: segmentCounts.by_status.inactive,
+      },
+    ],
+    [rawCustomers.length, segmentCounts]
+  );
+
+  const columns: DataTableColumn<Customer>[] = [
+    {
+      key: 'id',
+      label: 'ID',
+      sortable: true,
+      size: 'fit',
+      className: 'cust-col-id',
+      render: (c) => (
+        <span className="cust-id-chip" title={`Customer #${c.id}`}>
+          #{c.id}
+        </span>
+      ),
+    },
+    {
+      key: 'customer',
+      label: 'Customer',
+      sortable: true,
+      size: 'flex',
+      className: 'cust-col-customer',
+      render: (c) => {
+        const color = getCustomerColor(c.id);
+        const fullName = c.full_name || `${c.first_name} ${c.last_name}`.trim();
+        const isActive = c.is_active !== false;
+        return (
+          <div className="cust-customer-cell">
+            <span
+              className="cust-avatar"
+              aria-hidden="true"
+              style={{
+                backgroundColor: color.tint,
+                color: color.ink,
+                border: `1px solid ${color.color}25`,
+              }}
+            >
+              {getCustomerInitials(c.first_name, c.last_name)}
+            </span>
+            <div className="cust-customer-info">
+              <span className="cust-customer-name" title={fullName}>
+                {fullName}
+              </span>
+              <StatusBadge
+                status={isActive ? 'active' : 'inactive'}
+                label={isActive ? 'Active' : 'Inactive'}
+                className="cust-status-pill"
+              />
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'company',
+      label: 'Account Type',
+      sortable: false,
+      size: 'cap',
+      className: 'cust-col-company',
+      render: (c) =>
+        c.company_name ? (
+          <span className="cust-company-pill" title={c.company_name}>
+            <Building2 aria-hidden="true" />
+            <span>{c.company_name}</span>
           </span>
-          <div className="customers-page__title-copy">
-            <h1>Customers</h1>
-            <p>Manage customer directory and details</p>
+        ) : (
+          <span className="cust-individual-pill">
+            <User aria-hidden="true" />
+            <span>Individual</span>
+          </span>
+        ),
+    },
+    {
+      key: 'phone',
+      label: 'Phone',
+      sortable: false,
+      size: 'fit',
+      className: 'cust-col-phone',
+      render: (c) =>
+        c.phone ? (
+          <span className="cust-copy-cell" onClick={(e) => e.stopPropagation()}>
+            <span className="cust-phone-text">{c.phone}</span>
+            <button
+              type="button"
+              className={`cust-copy-btn${copiedValue === c.phone ? ' is-copied' : ''}`}
+              onClick={() => void copyCustomerValue(c.phone)}
+              aria-label={`Copy phone for ${c.full_name}`}
+              title={copiedValue === c.phone ? 'Copied' : 'Copy phone'}
+            >
+              {copiedValue === c.phone ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            </button>
+          </span>
+        ) : (
+          <span className="cust-empty-dash">—</span>
+        ),
+    },
+    {
+      key: 'email',
+      label: 'Email',
+      sortable: false,
+      size: 'cap',
+      className: 'cust-col-email',
+      render: (c) =>
+        c.email ? (
+          <span className="cust-copy-cell" onClick={(e) => e.stopPropagation()}>
+            <span className="cust-email-text" title={c.email}>
+              {c.email}
+            </span>
+            <button
+              type="button"
+              className={`cust-copy-btn${copiedValue === c.email ? ' is-copied' : ''}`}
+              onClick={() => void copyCustomerValue(c.email)}
+              aria-label={`Copy email for ${c.full_name}`}
+              title={copiedValue === c.email ? 'Copied' : 'Copy email'}
+            >
+              {copiedValue === c.email ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            </button>
+          </span>
+        ) : (
+          <span className="cust-empty-dash">—</span>
+        ),
+    },
+    {
+      key: 'location',
+      label: 'Location',
+      sortable: false,
+      size: 'cap',
+      className: 'cust-col-location',
+      render: (c) => {
+        const location = [c.city, c.country].filter(Boolean).join(', ');
+        return location ? (
+          <span className="cust-location-cell" title={location}>
+            <MapPin aria-hidden="true" />
+            <span>{location}</span>
+          </span>
+        ) : (
+          <span className="cust-empty-dash">—</span>
+        );
+      },
+    },
+    {
+      key: 'created',
+      label: 'Created',
+      sortable: true,
+      size: 'fit',
+      className: 'cust-col-created',
+      render: (c) => {
+        const createdAt = c.created_at ? new Date(c.created_at) : null;
+        return createdAt && !Number.isNaN(createdAt.getTime()) ? (
+          <time className="cust-created-date" dateTime={c.created_at}>
+            {new Intl.DateTimeFormat('en-GB', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            }).format(createdAt)}
+          </time>
+        ) : (
+          <span className="cust-empty-dash">—</span>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      sortable: false,
+      size: 'fit',
+      align: 'right',
+      className: 'cust-col-actions',
+      render: (c) => (
+        <div
+          className="cust-actions-cell"
+          onClick={(event) => event.stopPropagation()}
+          role="toolbar"
+          aria-label={`Actions for ${c.full_name}`}
+        >
+          <button
+            type="button"
+            className="cust-action-btn cust-action-btn--appointment"
+            onClick={() => handleCreateAppointmentForCustomer(c)}
+            aria-label={`Create appointment for ${c.full_name}`}
+            title="Create appointment"
+          >
+            <CalendarPlus aria-hidden="true" />
+            <span>Appointment</span>
+          </button>
+          <button type="button" className="cust-action-btn" title="Create quotation"
+            aria-label={`Create quotation for ${c.full_name}`} onClick={() => navigate(`/quotations/create?customer=${c.id}`)}>
+            <FilePlus aria-hidden="true" /><span>Quotation</span>
+          </button>
+          <button
+            type="button"
+            className="cust-action-btn"
+            onClick={() => openEdit(c)}
+            aria-label={`Edit ${c.full_name}`}
+            title="Edit customer"
+          >
+            <Pencil aria-hidden="true" />
+            <span>Edit</span>
+          </button>
+          <button
+            type="button"
+            className="cust-action-btn cust-action-btn--danger"
+            onClick={() => setDeleteTarget(c)}
+            aria-label={`Delete ${c.full_name}`}
+            title="Delete customer"
+          >
+            <Trash2 aria-hidden="true" />
+            <span>Delete</span>
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  const renderSkeletonRow = (idx: number) => (
+    <tr key={`cust-skeleton-${idx}`}>
+      <td className="cust-col-id dt-col-fit">
+        <div className="apt-skeleton-block" style={{ width: '54px', height: '26px', borderRadius: '8px' }} />
+      </td>
+      <td className="cust-col-customer dt-col-flex">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="apt-skeleton-block" style={{ width: '36px', height: '36px', borderRadius: '12px', flexShrink: 0 }} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div className="apt-skeleton-block" style={{ width: '130px', height: '14px' }} />
+            <div className="apt-skeleton-block" style={{ width: '64px', height: '16px', borderRadius: '999px' }} />
           </div>
         </div>
-        <button type="button" onClick={openCreate} className="customers-page__add-button">
-          <Plus aria-hidden="true" /> <span>Add Customer</span>
-        </button>
+      </td>
+      <td className="cust-col-company dt-col-cap">
+        <div className="apt-skeleton-block" style={{ width: '100px', height: '16px' }} />
+      </td>
+      <td className="cust-col-phone dt-col-fit">
+        <div className="apt-skeleton-block" style={{ width: '115px', height: '14px' }} />
+      </td>
+      <td className="cust-col-email dt-col-cap">
+        <div className="apt-skeleton-block" style={{ width: '150px', height: '14px' }} />
+      </td>
+      <td className="cust-col-location dt-col-cap">
+        <div className="apt-skeleton-block" style={{ width: '95px', height: '14px' }} />
+      </td>
+      <td className="cust-col-created dt-col-fit">
+        <div className="apt-skeleton-block" style={{ width: '85px', height: '14px' }} />
+      </td>
+      <td className="cust-col-actions dt-col-fit dt-col-actions text-right">
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+          <div className="apt-skeleton-block" style={{ width: '110px', height: '34px', borderRadius: '10px' }} />
+          <div className="apt-skeleton-block" style={{ width: '66px', height: '34px', borderRadius: '10px' }} />
+        </div>
+      </td>
+    </tr>
+  );
+
+  const modalAvatarColor = editingCustomer ? getCustomerColor(editingCustomer.id) : null;
+  const customerModalBadge =
+    editingCustomer && modalAvatarColor ? (
+      <span
+        className="customer-modal-avatar"
+        style={
+          {
+            '--customer-accent': modalAvatarColor.color,
+            '--customer-tint': modalAvatarColor.tint,
+            '--customer-ink': modalAvatarColor.ink,
+          } as React.CSSProperties
+        }
+        aria-hidden="true"
+      >
+        {getCustomerInitials(editingCustomer.first_name, editingCustomer.last_name) || <UserRound />}
+      </span>
+    ) : (
+      <span className="customer-modal-icon-badge" aria-hidden="true">
+        <UserPlus />
+      </span>
+    );
+
+  return (
+    <div className="space-y-6 animate-page-in font-sans pb-10">
+      {/* Unified Design Spells Page Header */}
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="header-stagger-item header-stagger-1 text-[32px] font-bold text-slate-900 tracking-[-0.03em] leading-[1.1]">
+            Customer Management
+          </h1>
+          <nav
+            aria-label="Breadcrumb"
+            className="header-stagger-item header-stagger-2 flex items-center gap-1.5 text-[13px] text-slate-500"
+          >
+            <Link to="/dashboard" className="cm-breadcrumb-link">
+              Curtain Master.
+            </Link>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-300 flex-shrink-0" aria-hidden="true" />
+            <span className="font-semibold text-[#2F5D8F]">Customer Directory</span>
+          </nav>
+        </div>
+
+        <div className="header-stagger-item header-stagger-3 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="btn-export-list"
+            title="Export customers to CSV"
+          >
+            <Download className="export-icon" strokeWidth={2.2} />
+            <span className="hidden sm:inline">Export List</span>
+          </button>
+
+          <button type="button" onClick={openCreate} className="btn-schedule-primary">
+            <UserPlus className="schedule-icon" strokeWidth={2.2} />
+            <span className="hidden sm:inline">Add Customer</span>
+            <span className="sm:hidden">Add</span>
+          </button>
+        </div>
       </header>
 
-      <section className="customers-table-card customers-page__enter" aria-label="Customer directory">
-        <div className="customers-toolbar">
-          <div className="customers-toolbar__search-control">
-            <Search className="customers-toolbar__search-icon" aria-hidden="true" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              placeholder="Search customers..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search customers"
-              className="customers-toolbar__search-input"
-            />
-            {searchQuery ? (
+      {/* Filter Bar Card */}
+      <div className="cm-filter-card">
+        <div className="cm-filter-grid">
+          {/* Search */}
+          <div className={`cm-filter-cell cm-filter-cell-search ${isSearchFocused || searchQuery ? 'is-active' : ''}`}>
+            <label htmlFor="customer-search" className="cm-filter-label">
+              Search
+            </label>
+            <div className={`cm-search-control ${isSearchFocused ? 'is-focused' : ''}`}>
+              <Search className="cm-search-icon" aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                id="customer-search"
+                type="text"
+                placeholder="Search by name, phone, email, or company..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => setIsSearchFocused(true)}
+                onBlur={() => setIsSearchFocused(false)}
+                className="cm-search-input"
+              />
+              {!isSearchFocused && !searchQuery && (
+                <kbd className="cm-kbd-chip hidden sm:inline-flex" aria-hidden="true">
+                  /
+                </kbd>
+              )}
               <button
                 type="button"
-                className="customers-toolbar__clear"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                title="Clear search"
+                aria-label="Clear search input"
+                onClick={() => {
+                  setSearchQuery('');
+                  setDebouncedSearch('');
+                  searchInputRef.current?.focus();
+                }}
+                className={`cm-search-clear-btn ${searchQuery ? 'is-visible' : 'is-hidden'}`}
               >
-                <X aria-hidden="true" />
+                <X className="w-3.5 h-3.5" />
               </button>
-            ) : (
-              <span className="customers-toolbar__shortcut" aria-hidden="true">
-                <Keyboard /> /
-              </span>
-            )}
+            </div>
           </div>
-          <div className={`customers-count${isSearchActive ? ' is-searching' : ''}`} aria-live="polite" aria-atomic="true">
-            {isSearchActive && <span className="customers-count__dot" aria-hidden="true" />}
-            <UsersRound aria-hidden="true" />
-            <span key={customerCountLabel} className="customers-count__label">{customerCountLabel}</span>
+
+          {/* Account Type */}
+          <div className={`cm-filter-cell ${accountTypeFilter ? 'is-active' : ''}`}>
+            <span className="cm-filter-label">Account Type</span>
+            <SelectMenu
+              id="customer-account-type-filter"
+              value={accountTypeFilter}
+              options={accountTypeOptions}
+              onChange={(val) => setAccountTypeFilter(val)}
+              placeholder="All Accounts"
+              ariaLabel="Filter customers by account type"
+            />
+          </div>
+
+          {/* Status */}
+          <div className={`cm-filter-cell ${statusFilter ? 'is-active' : ''}`}>
+            <span className="cm-filter-label">Status</span>
+            <SelectMenu
+              id="customer-status-filter"
+              value={statusFilter}
+              options={statusOptions}
+              onChange={(val) => setStatusFilter(val)}
+              placeholder="All Status"
+              ariaLabel="Filter customers by status"
+            />
+          </div>
+
+          {/* Clear filters */}
+          {isFiltered ? (
+            <div className="cm-filter-cell flex items-end">
+              <button
+                type="button"
+                onClick={handleClearFilters}
+                className={`cm-clear-filters-btn ${isClearSpinning ? 'is-spinning' : ''}`}
+                title="Reset all filters"
+              >
+                <RotateCcw className="clear-icon" />
+                <span>Clear filters</span>
+              </button>
+            </div>
+          ) : (
+            <div />
+          )}
+
+          {/* Spacer */}
+          <div className="cm-filter-spacer" />
+
+          {/* Total Chip Block */}
+          <div className="cm-filter-cell-total">
+            <div key={rollTrigger} className="cm-total-number roll-animation">
+              {isFiltered ? `${sortedCustomers.length} of ${totalCount}` : totalCount}
+            </div>
+            <div className="cm-total-label-row">
+              {isFiltered && <span className="cm-pulse-dot" aria-hidden="true" />}
+              <span className="cm-total-label">{isFiltered ? 'Showing' : 'Customers'}</span>
+            </div>
           </div>
         </div>
+      </div>
 
-        <div
-          ref={tableScrollRef}
-          className={`customers-table-scroll${tableScrollPosition.hasScrolled ? ' is-scrolled' : ''}`}
-        >
-          <table className="customers-data-table">
-            <thead>
-              <tr>
-                <th scope="col">ID</th>
-                <th scope="col">Customer</th>
-                <th scope="col">Company</th>
-                <th scope="col">Phone</th>
-                <th scope="col">Email</th>
-                <th scope="col">Location</th>
-                <th scope="col">Created</th>
-                <th scope="col" className="customers-actions-heading">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                Array.from({ length: 6 }, (_, index) => (
-                  <tr className="customers-skeleton-row" key={`customer-skeleton-${index}`} aria-hidden="true">
-                    <td><span className="customers-skeleton customers-skeleton--id" /></td>
-                    <td><span className="customers-skeleton-customer"><i /><span><b /><em /></span></span></td>
-                    <td><span className="customers-skeleton customers-skeleton--company" /></td>
-                    <td><span className="customers-skeleton customers-skeleton--phone" /></td>
-                    <td><span className="customers-skeleton customers-skeleton--email" /></td>
-                    <td><span className="customers-skeleton customers-skeleton--location" /></td>
-                    <td><span className="customers-skeleton customers-skeleton--date" /></td>
-                    <td><span className="customers-skeleton customers-skeleton--actions" /></td>
-                  </tr>
-                ))
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="customers-table-state">
-                    <span className="customers-empty__icon" aria-hidden="true">
-                      {isSearchActive ? <SearchX /> : <UsersRound />}
-                    </span>
-                    <strong>{isSearchActive ? 'No customers found' : 'No customers yet'}</strong>
-                    <span>
-                      {isSearchActive
-                        ? 'Try a different name, phone or email'
-                        : 'Customers will appear here once they are added.'}
-                    </span>
-                    {isSearchActive && (
-                      <button type="button" className="customers-empty__clear" onClick={() => setSearchQuery('')}>
-                        Clear search
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ) : filtered.map((c, index) => {
-                const avatarColor = getCustomerColor(c.id);
-                const location = [c.city, c.country].filter(Boolean).join(', ');
-                const createdAt = c.created_at ? new Date(c.created_at) : null;
-                const rowStyle = {
-                  '--customer-accent': avatarColor.color,
-                  '--customer-tint': avatarColor.tint,
-                  '--customer-ink': avatarColor.ink,
-                  '--row-index': Math.min(index, 11),
-                } as CSSProperties;
-                const rowAnimation = !initialRowsFinished && initialCustomerIds.current.has(c.id);
-                return (
-                <tr
-                  key={c.id}
-                  className={`customers-data-row${rowAnimation ? ' customers-data-row--enter' : ''}`}
-                  style={rowStyle}
-                  onClick={() => navigate(`/customers/${c.id}`)}
-                >
-                  <td data-label="ID">
-                    <span className="customers-id-chip">#{c.id}</span>
-                  </td>
-                  <td data-label="Customer" className="customers-customer-cell">
-                    <div className="customers-customer">
-                      <span className="customers-avatar" aria-hidden="true">{getCustomerInitials(c.first_name, c.last_name)}</span>
-                      <span className="customers-customer__details">
-                        <span className="customers-customer__name" title={c.full_name}>{c.full_name}</span>
-                        <StatusBadge
-                          status={c.is_active ? 'active' : 'inactive'}
-                          label={c.is_active ? 'Active' : 'Inactive'}
-                          className="customers-status-badge"
-                        />
-                      </span>
-                    </div>
-                  </td>
-                  <td data-label="Company">
-                    {c.company_name ? (
-                      <span className="customers-company" title={c.company_name}>
-                        <Building2 aria-hidden="true" /> <span>{c.company_name}</span>
-                      </span>
-                    ) : (
-                      <span className="customers-individual">
-                        <User aria-hidden="true" /> Individual
-                      </span>
-                    )}
-                  </td>
-                  <td data-label="Phone">
-                    {c.phone ? (
-                      <span className="customers-copy-cell customers-phone">
-                        <span title={c.phone}>{c.phone}</span>
-                        <button
-                          type="button"
-                          className="customers-copy-button"
-                          aria-label={`Copy phone number for ${c.full_name}`}
-                          title={copiedValue === c.phone ? 'Copied' : 'Copy phone number'}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void copyCustomerValue(c.phone);
-                          }}
-                        >
-                          {copiedValue === c.phone ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                        </button>
-                      </span>
-                    ) : <span className="customers-empty-value">—</span>}
-                  </td>
-                  <td data-label="Email">
-                    {c.email ? (
-                      <span className="customers-copy-cell customers-email">
-                        <span className="customers-email__value" title={c.email}>{c.email}</span>
-                        <button
-                          type="button"
-                          className="customers-copy-button"
-                          aria-label={`Copy email for ${c.full_name}`}
-                          title={copiedValue === c.email ? 'Copied' : 'Copy email'}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void copyCustomerValue(c.email);
-                          }}
-                        >
-                          {copiedValue === c.email ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                        </button>
-                      </span>
-                    ) : (
-                      <span className="customers-empty-value">—<span className="customers-visually-hidden">Not provided</span></span>
-                    )}
-                  </td>
-                  <td data-label="Location">
-                    {location ? (
-                      <span className="customers-location" title={location}>
-                        <MapPin aria-hidden="true" /> <span>{location}</span>
-                      </span>
-                    ) : <span className="customers-empty-value">—</span>}
-                  </td>
-                  <td data-label="Created">
-                    {createdAt && !Number.isNaN(createdAt.getTime()) ? (
-                      <time className="customers-created" dateTime={c.created_at}>
-                        {new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).format(createdAt)}
-                      </time>
-                    ) : <span className="customers-empty-value">—</span>}
-                  </td>
-                  <td data-label="Actions" className="customers-actions-cell" onClick={(event) => event.stopPropagation()}>
-                    <div className="customers-actions">
-                      <button type="button" onClick={() => openEdit(c)} aria-label={`Edit ${c.full_name}`} title="Edit customer">
-                        <Pencil aria-hidden="true" /><span>Edit</span>
-                      </button>
-                      <button type="button" onClick={() => setDeleteTarget(c)} aria-label={`Delete ${c.full_name}`} title="Delete customer">
-                        <Trash2 aria-hidden="true" /><span>Delete</span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      {/* Segment Summary Cards */}
+      <StatusSummary
+        stats={segmentCounts}
+        configs={CUSTOMER_SEGMENT_CONFIGS}
+        selectedStatus={activeSegmentKey}
+        onSelectStatus={handleSegmentSelect}
+        loading={isLoading}
+      />
 
-        <Pagination
-          totalCount={totalCount}
-          currentPage={pagination.currentPage}
-          pageSize={pagination.pageSize}
-          onPageChange={pagination.goToPage}
-          onPageSizeChange={pagination.setPageSize}
-          loading={isLoading}
-        />
-      </section>
+      {/* Unified Customer Table */}
+      <DataTable<Customer>
+        columns={columns}
+        data={sortedCustomers}
+        keyExtractor={(c) => c.id}
+        loading={isLoading}
+        error={isError ? ((error as Error)?.message || 'Failed to load customers.') : null}
+        onRetry={() => void refetch()}
+        sortKey={sortKey}
+        sortDirection={sortDirection}
+        onSort={handleSort}
+        onRowClick={(c) => navigate(`/customers/${c.id}`)}
+        rowStyle={(c) => ({
+          ['--row-status-color' as any]: c.is_active !== false ? '#10B981' : '#94A3B8',
+        })}
+        emptyTitle={isFiltered ? 'No customers found' : 'No customers yet'}
+        emptyDescription={
+          isFiltered
+            ? 'Try adjusting your search or filters to find who you are looking for.'
+            : 'Add your first customer to start scheduling appointments and quotations.'
+        }
+        onClearFilters={isFiltered ? handleClearFilters : undefined}
+        footer={
+          <div className="apt-footer-count">
+            Showing <strong>{sortedCustomers.length}</strong> of <strong>{totalCount}</strong> customer
+            {totalCount === 1 ? '' : 's'}
+          </div>
+        }
+        renderSkeletonRow={renderSkeletonRow}
+        skeletonCount={6}
+      />
 
+      {/* Pagination */}
+      <Pagination
+        totalCount={totalCount}
+        currentPage={pagination.currentPage}
+        pageSize={pagination.pageSize}
+        onPageChange={pagination.goToPage}
+        onPageSizeChange={pagination.setPageSize}
+        loading={isLoading}
+      />
+
+      {/* Create / Edit Customer Modal */}
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
         title={editingCustomer ? 'Edit Customer' : 'Create Customer'}
-        subtitle={editingCustomer ? 'Update contact details and company information' : 'Add a customer to your directory'}
+        subtitle={
+          editingCustomer
+            ? 'Update contact details and company information'
+            : 'Add a customer to your directory'
+        }
         context={editingCustomer ? `#${editingCustomer.id}` : undefined}
-        headerMeta={editingCustomer && (
-          <StatusBadge
-            status={editingCustomer.is_active ? 'active' : 'inactive'}
-            label={editingCustomer.is_active ? 'Active' : 'Inactive'}
-            className="customer-modal-status"
-          />
-        )}
+        headerMeta={
+          editingCustomer && (
+            <StatusBadge
+              status={editingCustomer.is_active !== false ? 'active' : 'inactive'}
+              label={editingCustomer.is_active !== false ? 'Active' : 'Inactive'}
+              className="customer-modal-status"
+            />
+          )
+        }
         headerBadgeContent={customerModalBadge}
         variant="customer"
         isBusy={saving}
-        footer={(
+        footer={
           <div className="customer-modal-footer-content">
             <div className="customer-modal-footer-buttons">
               <button
@@ -547,17 +1010,23 @@ export default function CustomersPage() {
                 aria-busy={saving}
               >
                 {saving ? <Loader2 aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
-                <span>{saving ? 'Saving…' : editingCustomer ? 'Update Customer' : 'Create Customer'}</span>
+                <span>
+                  {saving ? 'Saving…' : editingCustomer ? 'Update Customer' : 'Create Customer'}
+                </span>
               </button>
             </div>
-            <span className="customer-modal-submit-hint" aria-hidden="true"><kbd>↵</kbd> Enter to save</span>
+            <span className="customer-modal-submit-hint" aria-hidden="true">
+              <kbd>↵</kbd> Enter to save
+            </span>
           </div>
-        )}
+        }
       >
         <form id="customer-form" onSubmit={handleSubmit(onSubmit)} className="customer-modal-form" noValidate>
           <section className="customer-form-section">
             <div className="customer-form-section__heading">
-              <span className="customer-form-section__icon customer-form-section__icon--personal"><User aria-hidden="true" /></span>
+              <span className="customer-form-section__icon customer-form-section__icon--personal">
+                <User aria-hidden="true" />
+              </span>
               <h3>Personal Information</h3>
               <span aria-hidden="true" />
             </div>
@@ -685,7 +1154,9 @@ export default function CustomersPage() {
 
           <section className="customer-form-section">
             <div className="customer-form-section__heading">
-              <span className="customer-form-section__icon customer-form-section__icon--location"><MapPin aria-hidden="true" /></span>
+              <span className="customer-form-section__icon customer-form-section__icon--location">
+                <MapPin aria-hidden="true" />
+              </span>
               <h3>Location Details</h3>
               <span aria-hidden="true" />
             </div>

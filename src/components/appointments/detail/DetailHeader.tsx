@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CalendarCheck, ChevronRight, PencilLine, X } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, CalendarClock, FilePlus, ChevronRight, PencilLine, X } from 'lucide-react';
 import { CopyButton } from './DetailPrimitives';
 
 interface DetailHeaderProps {
@@ -11,6 +11,10 @@ interface DetailHeaderProps {
   onBack: () => void;
   onCancelAppointment: () => void;
   onEdit: () => void;
+  onReschedule: () => void;
+  onCreateQuotation: () => void;
+  canCreateQuotation: boolean;
+  isBusy?: boolean;
 }
 
 export function DetailHeader({
@@ -22,6 +26,10 @@ export function DetailHeader({
   onBack,
   onCancelAppointment,
   onEdit,
+  onReschedule,
+  onCreateQuotation,
+  canCreateQuotation,
+  isBusy = false,
 }: DetailHeaderProps) {
   const idText = String(appointmentId);
   return (
@@ -52,20 +60,26 @@ export function DetailHeader({
             <span className="ad-btn__label">Back to Appointments</span>
           </button>
 
-          {!isEditing && (
+          {!isCancelled && (
             <>
+              <button type="button" className="ad-btn ad-btn--ghost" onClick={onReschedule} disabled={isBusy}>
+                <CalendarClock aria-hidden="true" /><span>Reschedule</span>
+              </button>
+              {canCreateQuotation && <button type="button" className="ad-btn ad-btn--ghost" onClick={onCreateQuotation} disabled={isBusy}>
+                <FilePlus aria-hidden="true" /><span>Create Quotation</span>
+              </button>}
               {!isCancelled && (
                 <button
                   type="button"
                   className="ad-btn ad-btn--danger"
                   onClick={onCancelAppointment}
-                  disabled={isCancelling}
+                  disabled={isCancelling || isBusy}
                 >
                   <X aria-hidden="true" />
                   <span>{isCancelling ? 'Cancelling...' : 'Cancel Appointment'}</span>
                 </button>
               )}
-              {!isCancelled && (
+              {!isEditing && (
                 <button type="button" className="ad-btn ad-btn--primary" onClick={onEdit}>
                   <PencilLine aria-hidden="true" />
                   <span>Edit Appointment</span>

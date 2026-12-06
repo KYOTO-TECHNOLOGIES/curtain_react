@@ -364,6 +364,7 @@ export default function CreateAppointmentPage() {
   const { showToast } = useToast();
   const editAppointment = (location.state as { editAppointment?: any } | null)?.editAppointment;
   const isEditingAppointment = Boolean(editAppointment);
+  const [editRescheduleReason, setEditRescheduleReason] = useState('');
 
   const [step, setStep] = useState<1 | 2>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -441,11 +442,13 @@ export default function CreateAppointmentPage() {
       if (lookupResult?.found && lookupResult.customer) {
         const c = lookupResult.customer;
         setExistingCustomer(c);
-        setValue('firstName', c.first_name);
-        setValue('lastName', c.last_name);
+        setValue('firstName', c.first_name || '');
+        setValue('lastName', c.last_name || '');
         setValue('phone', c.phone || '');
         setValue('email', c.email || '');
-        setValue('address', c.address_line_1 || '');
+        setValue('building', c.address_line_1 || '');
+        setValue('room', c.address_line_2 || '');
+        setValue('address', [c.address_line_1, c.address_line_2, c.city, c.country].filter(Boolean).join(', '));
       } else {
         if (lookupType === 'email') setValue('email', lookupQuery);
         else setValue('phone', lookupQuery);
@@ -462,6 +465,14 @@ export default function CreateAppointmentPage() {
     }
 
     const assigneeId = data.assignedTo && data.assignedTo !== '' ? Number(data.assignedTo) : undefined;
+    const rescheduling = editAppointment && (
+      (editAppointment.appointment_date || '').slice(0, 10) !== data.date ||
+      (editAppointment.appointment_time || '').slice(0, 5) !== data.time.split(' ')[0]
+    );
+    if (rescheduling && !editRescheduleReason.trim()) {
+      showToast('Please provide a reason for rescheduling.', 'error');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -470,6 +481,8 @@ export default function CreateAppointmentPage() {
         customer_first_name: data.firstName,
         customer_last_name: data.lastName,
         customer_phone: data.phone,
+        customer_id: existingCustomer?.id,
+        ...(rescheduling ? { reschedule_reason: editRescheduleReason.trim() } : {}),
         customer_email: data.email || undefined,
         customer_address: data.address,
         customer_source: data.source || undefined,
@@ -725,6 +738,12 @@ export default function CreateAppointmentPage() {
                     onBlur={() => { /* touched state is set on change */ }}
                     allowUnassigned
                   />
+
+                  {isEditingAppointment && <div className="appointment-field">
+                    <label className="appointment-field__label" htmlFor="edit-reschedule-reason">Reason for rescheduling (required when changing the booking)</label>
+                    <textarea id="edit-reschedule-reason" className="appointment-input" value={editRescheduleReason}
+                      onChange={(event) => setEditRescheduleReason(event.target.value)} rows={3} maxLength={500} />
+                  </div>}
 
                   <div className="appointment-highlight-box">
                     <div className="appointment-highlight-box__row">

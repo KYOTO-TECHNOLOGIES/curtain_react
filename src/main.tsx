@@ -8,6 +8,14 @@ import App from './App.tsx'
 
 
 const queryClient = new QueryClient()
+let cachedUserId = store.getState().auth.user?.id
+store.subscribe(() => {
+  const nextUserId = store.getState().auth.user?.id
+  if (nextUserId !== cachedUserId) {
+    queryClient.clear()
+    cachedUserId = nextUserId
+  }
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -32,8 +32,10 @@ const toArray = (response: any): QuotationListItem[] => {
 
 export function AppointmentQuotationsCard({
   appointmentId,
+  allowCreate = true,
 }: {
   appointmentId: string | number;
+  allowCreate?: boolean;
 }) {
   const navigate = useNavigate();
   const { data, isLoading, isError } = useQuery({
@@ -76,14 +78,14 @@ export function AppointmentQuotationsCard({
       ) : quotations.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-7 text-center">
           <p className="text-sm text-slate-500">No quotation has been created for this appointment.</p>
-          <button
+          {allowCreate && <button
             type="button"
             onClick={() => navigate(`/quotations/create?appointment=${appointmentId}`)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2F5D8F] hover:bg-[#1B3A5E] text-white text-xs font-semibold shadow-sm transition-colors"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             Create quotation
-          </button>
+          </button>}
         </div>
       ) : (
         <div className="divide-y divide-slate-100">
@@ -120,6 +122,10 @@ export function AppointmentQuotationsCard({
           ))}
         </div>
       )}
+      {allowCreate && quotations.length > 0 && quotations.every((quote) => quote.status === 'cancelled') && <button
+        type="button" className="ad-btn ad-btn--primary" onClick={() => navigate(`/quotations/create?appointment=${appointmentId}`)}>
+        Create Quotation
+      </button>}
     </Card>
   );
 }

@@ -984,10 +984,26 @@ a.ad-link:hover::after {
   gap: 2px;
 }
 
+.ad-assignee__name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .ad-assignee__name {
   font-size: 15px;
   font-weight: 650;
   color: var(--ad-s900);
+}
+
+.ad-assignee-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #EF4444;
+  box-shadow: 0 0 0 2px #FEE2E2;
+  flex-shrink: 0;
 }
 
 .ad-assignee__name--muted {

@@ -124,7 +124,7 @@ export default function CatalogPage() {
   const [chargeKindFilter, setChargeKindFilter] = useState<string>('all');
   const [chargeUnitFilter, setChargeUnitFilter] = useState<string>('all');
 
-  // Work Type Modal State
+  // Scope of Work Modal State
   const [workTypeFeatures, setWorkTypeFeatures] = useState<FeatureFlags>({
     motor: false,
     charges: false,
@@ -197,7 +197,7 @@ export default function CatalogPage() {
     },
   });
 
-  // Unfiltered global charges for work type modal checklist resolution
+  // Unfiltered global charges for scope of work modal checklist resolution
   const { data: allChargesRes } = useQuery({
     queryKey: ['all-charges'],
     queryFn: () => catalogApi.charges(),
@@ -219,7 +219,7 @@ export default function CatalogPage() {
   const charges = toArray<ChargeTemplate>(chargesRes);
   const allCharges = toArray<ChargeTemplate>(allChargesRes);
 
-  // Normalize Work Types for Table Display
+  // Normalize Scopes of Work for Table Display
   const workTypes = useMemo(() => {
     return rawWorkTypes.map((wt) => {
       const features = normalizeFeatures(wt.features);
@@ -235,7 +235,7 @@ export default function CatalogPage() {
     });
   }, [rawWorkTypes]);
 
-  // Motors with "Used by N work types" count
+  // Motors with "Used by N scopes of work" count
   const motorsWithUsage = useMemo(() => {
     return motors.map((motor) => {
       const usageCount = rawWorkTypes.filter((wt) =>
@@ -244,7 +244,7 @@ export default function CatalogPage() {
       return {
         ...motor,
         used_by_count: usageCount,
-        used_by: usageCount > 0 ? `Used by ${usageCount} work type${usageCount === 1 ? '' : 's'}` : 'Not used',
+        used_by: usageCount > 0 ? `Used by ${usageCount} scope of work${usageCount === 1 ? '' : 's'}` : 'Not used',
       };
     });
   }, [motors, rawWorkTypes]);
@@ -421,8 +421,8 @@ export default function CatalogPage() {
 
   const getTabLabel = (tab: TabType) => {
     const labels: Record<TabType, string> = {
-      'work-types': 'Work Types',
-      'fabric-types': 'Fabric Types',
+      'work-types': 'Scopes of Work',
+      'fabric-types': 'Types of Work',
       models: 'Models',
       items: 'Catalog Items',
       motors: 'Motors',
@@ -525,7 +525,7 @@ export default function CatalogPage() {
     setFormOpen(true);
   };
 
-  // Toggle a feature key in Work Type modal
+  // Toggle a feature key in Scope of Work modal
   const handleFeatureToggle = (key: FeatureKey, checked: boolean) => {
     const nextFeatures: FeatureFlags = {
       ...workTypeFeatures,
@@ -722,11 +722,11 @@ export default function CatalogPage() {
     try {
       if (activeTab === 'work-types') {
         await catalogApi.deleteWorkType(deleteTarget.id);
-        showToast('Work type deleted', 'success');
+        showToast('Scope of work deleted', 'success');
         refetchWorkTypes();
       } else if (activeTab === 'fabric-types') {
         await catalogApi.deleteFabricType(deleteTarget.id);
-        showToast('Fabric type deleted', 'success');
+        showToast('Type of work deleted', 'success');
         refetchFabricTypes();
       } else if (activeTab === 'models') {
         await catalogApi.deleteModel(deleteTarget.id);
@@ -873,7 +873,7 @@ export default function CatalogPage() {
                             <td key={column} className={cellClasses} data-label={column.replaceAll('_', ' ')}>
                               <span className="catalog__cell-label">{column.replaceAll('_', ' ')}</span>
 
-                              {/* Work Types Features Chips */}
+                              {/* Scopes of Work Features Chips */}
                               {activeTab === 'work-types' && column === 'features' ? (
                                 <div className="catalog__features-cell">
                                   {FEATURE_METAS.map((meta) => {
@@ -1012,7 +1012,7 @@ export default function CatalogPage() {
           <span className="catalog__heading-icon" aria-hidden="true"><Tags /></span>
           <div>
             <h1>Catalog &amp; Pricing</h1>
-            <p>Manage catalog items, work types, motors, charges, and pricing options</p>
+            <p>Manage catalog items, scopes of work, motors, charges, and pricing options</p>
           </div>
         </div>
         <button
@@ -1261,7 +1261,7 @@ export default function CatalogPage() {
             </div>
           </form>
         ) : (
-          /* General Form for Work Types, Motors, Charges, etc. */
+          /* General Form for Scopes of Work, Motors, Charges, etc. */
           <form
             id="catalog-general-form"
             onSubmit={(e) => {
@@ -1683,15 +1683,15 @@ export default function CatalogPage() {
               <div className="space-y-3">
                 <div>
                   <label className="block text-[13.5px] font-semibold text-slate-700 mb-1.5">
-                    Work Type <span className="text-rose-500">*</span>
+                    Scope of Work <span className="text-rose-500">*</span>
                   </label>
                   <SelectMenu
                     id="fabric-type-work-type"
                     value={String(formData.work_type ?? '')}
                     options={workTypes.map((wt) => ({ value: String(wt.id), label: wt.name }))}
                     onChange={(val) => setFormData({ ...formData, work_type: Number(val) })}
-                    placeholder="Select Work Type"
-                    ariaLabel="Work Type"
+                    placeholder="Select Scope of Work"
+                    ariaLabel="Scope of Work"
                   />
                 </div>
                 <div>
@@ -1711,15 +1711,15 @@ export default function CatalogPage() {
               <div className="space-y-3">
                 <div>
                   <label className="block text-[13.5px] font-semibold text-slate-700 mb-1.5">
-                    Fabric Type <span className="text-rose-500">*</span>
+                    Type of Work <span className="text-rose-500">*</span>
                   </label>
                   <SelectMenu
                     id="model-fabric-type"
                     value={String(formData.fabric_type ?? '')}
                     options={fabricTypes.map((ft) => ({ value: String(ft.id), label: ft.name }))}
                     onChange={(val) => setFormData({ ...formData, fabric_type: Number(val) })}
-                    placeholder="Select Fabric Type"
-                    ariaLabel="Fabric Type"
+                    placeholder="Select Type of Work"
+                    ariaLabel="Type of Work"
                   />
                 </div>
                 <div>

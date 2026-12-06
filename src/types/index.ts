@@ -271,6 +271,7 @@ export interface AppointmentAssignee {
 }
 
 export interface AppointmentListItem {
+  needs_status_attention?: boolean;
   id: number | string;
   customer: number;
   customer_name: string;
@@ -301,6 +302,18 @@ export interface AppointmentListItem {
 }
 
 export interface AppointmentDetail {
+  needs_status_attention?: boolean;
+  has_quotation?: boolean;
+  reschedule_history?: Array<{
+    id: number;
+    reason: string;
+    previous_date: string;
+    previous_time: string;
+    new_date: string;
+    new_time: string;
+    user_name: string;
+    created_at: string;
+  }>;
   id: number | string;
   customer?: Customer | null;
   title: string;
@@ -325,6 +338,7 @@ export interface AppointmentDetail {
   created_at: string;
   updated_at: string;
   cancellation_reason: string;
+  reschedule_reason?: string;
   cancelled_at: string | null;
   cancelled_by: number | null;
   cancelled_by_name: string | null;
@@ -332,6 +346,7 @@ export interface AppointmentDetail {
 }
 
 export interface CreateAppointmentRequest {
+  customer_id?: number;
   // Customer fields (for new customer creation)
   customer?: number;
   customer_first_name?: string;
@@ -361,7 +376,11 @@ export interface CreateAppointmentRequest {
   location_instructions?: string;
 }
 
-export type UpdateAppointmentRequest = Partial<CreateAppointmentRequest>;
+export type UpdateAppointmentRequest = Partial<CreateAppointmentRequest> & {
+  reschedule_reason?: string;
+  reason?: string;
+  cancellation_reason?: string;
+};
 
 export interface AppointmentFilters {
   status?: AppointmentStatus;

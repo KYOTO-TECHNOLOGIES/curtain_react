@@ -362,6 +362,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .apt-assignee-avatar {
@@ -379,11 +380,29 @@
   border: 1px solid rgba(47, 93, 143, 0.15);
 }
 
+.apt-assignee-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .apt-assignee-name {
   font-size: 14px;
   font-weight: 500;
   color: #334155;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.apt-assignee-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #EF4444;
+  box-shadow: 0 0 0 2px #FEE2E2;
+  flex-shrink: 0;
 }
 
 .apt-unassigned-circle {

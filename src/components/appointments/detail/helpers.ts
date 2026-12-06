@@ -127,3 +127,33 @@ export const formatUpdatedDate = (value: string | null | undefined) => {
 
 /** Stable avatar colors hashed from an id or name. */
 export const avatarPalette = (key: string) => userPalette[stableHash(key) % userPalette.length];
+
+/** True when the given appointment date matches today's local calendar date. */
+export const isAppointmentToday = (value: string | null | undefined): boolean => {
+  if (!value) return false;
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const day = (type: string) => parts.find((part) => part.type === type)?.value;
+  return value.slice(0, 10) === `${day('year')}-${day('month')}-${day('day')}`;
+};
+
+/**
+ * Appointments scheduled for today show a red indicator next to the assignee's name
+ * until the appointment status is changed from 'scheduled'.
+ */
+export const needsTodayStatusAttention = (
+  appointment:
+    | {
+        appointment_date?: string | null;
+        status?: string | null;
+        has_quotation?: boolean | null;
+        needs_status_attention?: boolean;
+      }
+    | null
+    | undefined
+): boolean => {
+  if (typeof appointment?.needs_status_attention === 'boolean') return appointment.needs_status_attention;
+  if (!appointment || !isAppointmentToday(appointment.appointment_date)) return false;
+  if (appointment.has_quotation) return false;
+  const status = (appointment.status || '').toLowerCase();
+  return status === 'scheduled' || status === 'pending';
+};

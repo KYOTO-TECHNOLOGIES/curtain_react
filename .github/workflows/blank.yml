@@ -5,9 +5,18 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
+concurrency:
+  group: curtain-master-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      BACKEND_REVISION: d41416d33d31d18601756fd61d68f47c1bd6d318
 
     steps:
       - name: Checkout code
@@ -16,7 +25,8 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
 
       # - name: Create .env file
       #   run: |
@@ -24,8 +34,25 @@ jobs:
 
       - name: Install & Build
         run: |
-          npm install
+          npm ci
+          npm run test:pricing
           npm run build
+
+      - name: Deploy matching backend, migrate, and restart application
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          envs: BACKEND_REVISION
+          script: |
+            set -eu
+            cd /home/django_user/apps/uae_crtn
+            git fetch --no-tags origin main
+            git switch main
+            git merge --ff-only "$BACKEND_REVISION"
+            test "$(git rev-parse HEAD)" = "$BACKEND_REVISION"
+            bash deploy/redeploy.sh
 
       - name: Copy dist to VPS
         uses: appleboy/scp-action@v0.1.7

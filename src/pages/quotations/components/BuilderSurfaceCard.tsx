@@ -21,6 +21,7 @@ import type {
   FabricType,
   MotorType,
   WorkTypeFeatures,
+  WorkType,
 } from '../../../api/catalog';
 import type { SurfaceSpec } from '../../../api/quotations';
 import {
@@ -52,6 +53,9 @@ interface Props {
   items: CatalogItem[];
   motors: MotorType[];
   features?: Partial<WorkTypeFeatures>;
+  workTypes?: WorkType[];
+  workTypeId?: number | null;
+  onWorkTypeChange?: (value: number) => void;
   workTypeName?: string;
   pricingUnit?: string;
   charges?: ChargeTemplate[];
@@ -224,6 +228,9 @@ export default function BuilderSurfaceCard({
   items,
   motors,
   features,
+  workTypes = [],
+  workTypeId,
+  onWorkTypeChange,
   workTypeName,
   pricingUnit,
   charges = [],
@@ -359,11 +366,11 @@ export default function BuilderSurfaceCard({
     suffix: item.price_per_unit == null ? undefined : String(item.price_per_unit),
   }));
 
-  // Work type feature allowances
-  const allowMotor = features?.motor !== false;
-  const allowCharges = features?.charges !== false;
-  const allowPelmet = features?.pelmet !== false;
-  const allowDraw = features?.draw !== false;
+  // Scope of work feature allowances
+  const allowMotor = features?.motor === true;
+  const allowCharges = features?.charges === true;
+  const allowPelmet = features?.pelmet === true;
+  const allowDraw = features?.draw === true;
 
   // Control Options (Motorized disabled with lock & tooltip if motor is off)
   const controlOptions: SelectOption[] = [
@@ -374,7 +381,7 @@ export default function BuilderSurfaceCard({
       disabled: !allowMotor,
       icon: !allowMotor ? <Lock size={13} className="text-rose-500" /> : undefined,
       suffix: !allowMotor ? 'Locked' : undefined,
-      tooltip: !allowMotor ? `Motors aren't enabled for ${workTypeName || 'this work type'}` : undefined,
+      tooltip: !allowMotor ? `Motors aren't enabled for ${workTypeName || 'this scope of work'}` : undefined,
     },
   ];
 
@@ -394,7 +401,7 @@ export default function BuilderSurfaceCard({
       disabled: !allowDraw,
       icon: !allowDraw ? <Lock size={13} className="text-rose-500" /> : undefined,
       suffix: !allowDraw ? 'Locked' : undefined,
-      tooltip: !allowDraw ? `Opening direction is locked to 1 way for ${workTypeName || 'this work type'}` : undefined,
+      tooltip: !allowDraw ? `Opening direction is locked to 1 way for ${workTypeName || 'this scope of work'}` : undefined,
     },
   ];
 
@@ -508,6 +515,14 @@ export default function BuilderSurfaceCard({
         inert={!isExpanded}
       >
         <div className="qbc-surface-panel-inner">
+          <section className="qbc-section" aria-label="Scope of Work">
+            <Field id={`work-type-${safeId}`} label="Scope of Work" error={fieldErrors.work_type}>
+              <SelectMenu id={`work-type-${safeId}`} value={workTypeId ? String(workTypeId) : ''}
+                options={workTypes.map((scope) => ({ value: String(scope.id), label: scope.name }))}
+                onChange={(value) => onWorkTypeChange?.(Number(value))} ariaLabel="Scope of Work" placeholder="Select scope of work" />
+            </Field>
+          </section>
+          <div hidden={!workTypeId}>
           {/* Section: Product */}
           <section className="qbc-section" role="group" aria-labelledby={`product-heading-${safeId}`}>
             <h3 className="qbc-section-heading qbc-section-heading--product" id={`product-heading-${safeId}`}>
@@ -515,7 +530,7 @@ export default function BuilderSurfaceCard({
               <span>Product</span>
             </h3>
             <div className="qbc-product-grid">
-              <Field id={`fabric-${safeId}`} label="Fabric Type" error={fieldErrors.fabric_type}>
+              <Field id={`fabric-${safeId}`} label="Type of Work" error={fieldErrors.fabric_type}>
                 <SelectMenu
                   id={`fabric-${safeId}`}
                   value={selectedFabricId ? String(selectedFabricId) : ''}
@@ -537,11 +552,11 @@ export default function BuilderSurfaceCard({
                       unit_price_per_m2: nextItem ? String(nextItem.price_per_unit ?? '0') : '0',
                     });
                   }}
-                  ariaLabel="Fabric Type"
+                  ariaLabel="Type of Work"
                   showPlaceholderOnEmpty
                   disabled={fabricOptions.length === 0}
-                  placeholder={fabricOptions.length ? 'Select fabric type' : 'No fabric types available'}
-                  emptyMessage="No fabric types available"
+                  placeholder={fabricOptions.length ? 'Select type of work' : 'No type of works available'}
+                  emptyMessage="No type of works available"
                 />
               </Field>
               <Field id={`model-${safeId}`} label="Model" error={fieldErrors.model}>
@@ -562,11 +577,11 @@ export default function BuilderSurfaceCard({
                   ariaLabel="Model"
                   showPlaceholderOnEmpty
                   placeholder={modelOptions.length ? 'Select model' : 'No model available'}
-                  emptyMessage="No model available under this fabric type"
+                  emptyMessage="No model available under this type of work"
                 />
                 {selectedFabricId > 0 && modelOptions.length === 0 && (
                   <span className="text-xs text-amber-600 font-medium mt-1 block">
-                    No model available under this fabric type
+                    No model available under this type of work
                   </span>
                 )}
               </Field>
@@ -588,14 +603,14 @@ export default function BuilderSurfaceCard({
                   placeholder={itemOptions.length ? 'Select item' : 'No item available'}
                   emptyMessage={
                     modelOptions.length === 0
-                      ? 'No model or item available under this fabric type'
+                      ? 'No model or item available under this type of work'
                       : 'No item available under this model'
                   }
                 />
                 {selectedFabricId > 0 && itemOptions.length === 0 && (
                   <span className="text-xs text-amber-600 font-medium mt-1 block">
                     {modelOptions.length === 0
-                      ? 'No item available under this fabric type'
+                      ? 'No item available under this type of work'
                       : 'No item available under this model'}
                   </span>
                 )}
@@ -650,7 +665,7 @@ export default function BuilderSurfaceCard({
           </section>
 
           {/* Section: Control & Options */}
-          <section className="qbc-section" role="group" aria-labelledby={`control-heading-${safeId}`}>
+          {(allowMotor || allowCharges || allowPelmet || allowDraw) && <section className="qbc-section" role="group" aria-labelledby={`control-heading-${safeId}`}>
             <h3 className="qbc-section-heading qbc-section-heading--control" id={`control-heading-${safeId}`}>
               <span className="qbc-section-icon"><SlidersHorizontal size={14} aria-hidden="true" /></span>
               <span>Control and options</span>
@@ -660,30 +675,30 @@ export default function BuilderSurfaceCard({
             {surface.spec.motor_control_type === 'motorized' && !allowMotor && (
               <div className="catalog-notice--amber mb-3">
                 <AlertTriangle size={15} />
-                <span>Motorized control is selected, but Motors are disabled for {workTypeName || 'this work type'}.</span>
+                <span>Motorized control is selected, but Motors are disabled for {workTypeName || 'this scope of work'}.</span>
               </div>
             )}
             {surface.spec.smart_integration && !allowCharges && (
               <div className="catalog-notice--amber mb-3">
                 <AlertTriangle size={15} />
-                <span>Smart Integration (Alexa) is selected, but Control &amp; Charges are disabled for {workTypeName || 'this work type'}.</span>
+                <span>Smart Integration (Alexa) is selected, but Control &amp; Charges are disabled for {workTypeName || 'this scope of work'}.</span>
               </div>
             )}
             {surface.spec.pelmet_enabled && !allowPelmet && (
               <div className="catalog-notice--amber mb-3">
                 <AlertTriangle size={15} />
-                <span>Pelmet is enabled, but Pelmet feature is disabled for {workTypeName || 'this work type'}.</span>
+                <span>Pelmet is enabled, but Pelmet feature is disabled for {workTypeName || 'this scope of work'}.</span>
               </div>
             )}
             {surface.opening_direction && surface.opening_direction !== 'one_way' && !allowDraw && (
               <div className="catalog-notice--amber mb-3">
                 <AlertTriangle size={15} />
-                <span>Opening direction is set to {surface.opening_direction}, but Opening Direction is disabled for {workTypeName || 'this work type'}.</span>
+                <span>Opening direction is set to {surface.opening_direction}, but Opening Direction is disabled for {workTypeName || 'this scope of work'}.</span>
               </div>
             )}
 
             <div className="qbc-control-grid">
-              <Field id={`control-${safeId}`} label="Control" error={fieldErrors.motor_control_type}>
+              {allowMotor && <Field id={`control-${safeId}`} label="Control" error={fieldErrors.motor_control_type}>
                 <SelectMenu
                   id={`control-${safeId}`}
                   value={surface.spec.motor_control_type}
@@ -720,9 +735,9 @@ export default function BuilderSurfaceCard({
                   }}
                   ariaLabel="Control"
                 />
-              </Field>
+              </Field>}
 
-              <Field id={`control-charge-${safeId}`} label="Control Charge">
+              {allowCharges && <Field id={`control-charge-${safeId}`} label="Control Charge">
                 <SelectMenu
                   id={`control-charge-${safeId}`}
                   value={controlCharge ? String(controlCharge.id) : ''}
@@ -737,16 +752,16 @@ export default function BuilderSurfaceCard({
                   ariaLabel="Control Charge"
                   showOptionSuffix
                 />
-              </Field>
+              </Field>}
 
               {/* Option Tiles (Alexa & Pelmet disabled with lock tooltip if feature is off) */}
               <div className="qbc-option-grid">
-                {isMotorized && (
+                {allowMotor && allowCharges && isMotorized && charges.some((charge) => charge.kind === 'alexa') && (
                   <OptionTile
                     id={`alexa-${safeId}`}
                     checked={surface.spec.smart_integration}
                     disabled={!allowCharges}
-                    tooltip={!allowCharges ? `Control & Charges aren't enabled for ${workTypeName || 'this work type'}` : undefined}
+                    tooltip={!allowCharges ? `Control & Charges aren't enabled for ${workTypeName || 'this scope of work'}` : undefined}
                     onChange={(checked) =>
                       onUpdateSpec(
                         checked
@@ -772,11 +787,11 @@ export default function BuilderSurfaceCard({
                     icon={Mic}
                   />
                 )}
-                <OptionTile
+                {allowPelmet && charges.some((charge) => charge.kind === 'pelmet') && <OptionTile
                   id={`pelmet-${safeId}`}
                   checked={surface.spec.pelmet_enabled}
                   disabled={!allowPelmet}
-                  tooltip={!allowPelmet ? `Pelmet isn't enabled for ${workTypeName || 'this work type'}` : undefined}
+                  tooltip={!allowPelmet ? `Pelmet isn't enabled for ${workTypeName || 'this scope of work'}` : undefined}
                   onChange={(checked) => {
                     const fallback = pelmetCharge ?? charges.find((charge) => charge.kind === 'pelmet');
                     onUpdateSpec({
@@ -795,12 +810,12 @@ export default function BuilderSurfaceCard({
                   }}
                   label="Add Pelmet"
                   icon={PanelTop}
-                />
+                />}
               </div>
             </div>
 
             {/* Opening Direction (draw feature) */}
-            <div className="mt-3">
+            {allowDraw && <div className="mt-3">
               <Field id={`draw-${safeId}`} label="Opening Direction" error={fieldErrors.opening_direction}>
                 <SelectMenu
                   id={`draw-${safeId}`}
@@ -812,16 +827,17 @@ export default function BuilderSurfaceCard({
               </Field>
             </div>
 
+            }
             {/* Extra Fields for Motor, Alexa, Pelmet */}
             {(surface.spec.motor_control_type === 'motorized' || surface.spec.smart_integration || surface.spec.pelmet_enabled) && (
               <div className="qbc-extra-fields mt-3">
                 {/* Motor Type Selection */}
-                {surface.spec.motor_control_type === 'motorized' && (
+                {allowMotor && surface.spec.motor_control_type === 'motorized' && (
                   <div className="col-span-full">
                     <Field id={`motor-${safeId}`} label="Motor Type" error={fieldErrors.motor_type}>
                       {allowMotor && motors.length === 0 ? (
                         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
-                          No motors selected for this work type yet.
+                          No motors selected for this scope of work yet.
                         </div>
                       ) : (
                         <SelectMenu
@@ -855,7 +871,7 @@ export default function BuilderSurfaceCard({
                 )}
 
                 {/* Alexa Controls */}
-                {surface.spec.smart_integration && (
+                {allowCharges && surface.spec.smart_integration && (
                   <>
                     <Field id={`alexa-quantity-${safeId}`} label="Qty" error={fieldErrors.alexa_quantity}>
                       <input
@@ -882,7 +898,7 @@ export default function BuilderSurfaceCard({
                 )}
 
                 {/* Pelmet Controls */}
-                {surface.spec.pelmet_enabled && (
+                {allowPelmet && surface.spec.pelmet_enabled && (
                   <>
                     <Field id={`pelmet-width-${safeId}`} label="Width (cm)" error={fieldErrors.pelmet_width_cm}>
                       <input
@@ -931,7 +947,7 @@ export default function BuilderSurfaceCard({
                   <dd className="font-semibold">AED {money(alexaTotal)}</dd>
                 </div>
               )}
-              {surface.spec.pelmet_enabled && (
+              {allowPelmet && surface.spec.pelmet_enabled && (
                 <div className="flex justify-between">
                   <dt className="text-slate-600">
                     Pelmet charge
@@ -943,6 +959,7 @@ export default function BuilderSurfaceCard({
             </dl>
           </section>
 
+          }
           {/* Section: Pricing */}
           <section className="qbc-section" role="group" aria-labelledby={`pricing-heading-${safeId}`}>
             <h3 className="qbc-section-heading qbc-section-heading--pricing" id={`pricing-heading-${safeId}`}>
@@ -963,7 +980,7 @@ export default function BuilderSurfaceCard({
           </section>
 
           {/* Section: Add-on */}
-          <section className="qbc-section" role="group" aria-labelledby={`addon-heading-${safeId}`}>
+          {allowCharges && extraCharges.length > 0 && <section className="qbc-section" role="group" aria-labelledby={`addon-heading-${safeId}`}>
             <h3 className="qbc-section-heading qbc-section-heading--addon" id={`addon-heading-${safeId}`}>
               <span className="qbc-section-icon"><PlusSquare size={14} aria-hidden="true" /></span>
               <span>Add-on</span>
@@ -971,7 +988,7 @@ export default function BuilderSurfaceCard({
             <div className="qbc-addon-grid">
               {extraCharges.length === 0 ? (
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
-                  No additional charges selected for this work type.
+                  No additional charges selected for this scope of work.
                 </div>
               ) : extraCharges.map((charge) => {
                 const checked = selectedIds.includes(charge.id);
@@ -1002,7 +1019,7 @@ export default function BuilderSurfaceCard({
                 );
               })}
             </div>
-          </section>
+          </section>}
 
           {/* Total Row */}
           {showTotal && <div className={`qbc-total-row${isPulsing ? ' is-pulsing' : ''}`} aria-live="off">
@@ -1013,6 +1030,7 @@ export default function BuilderSurfaceCard({
             </span>
           </div>}
           <span className="qbc-visually-hidden" aria-live="polite">{announcedTotal}</span>
+          </div>
         </div>
       </div>
     </article>

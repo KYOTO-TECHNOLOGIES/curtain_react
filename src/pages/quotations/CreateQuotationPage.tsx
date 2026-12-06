@@ -166,7 +166,7 @@ export default function CreateQuotationPage() {
             </div>
 
             <div>
-              <label className="block text-[15px] font-bold text-slate-700 mb-2">Work Type</label>
+              <label className="block text-[15px] font-bold text-slate-700 mb-2">Scope of Work</label>
               <div className="flex items-center bg-slate-100 p-1 rounded-xl">
                 {['Curtain&Blinds', 'Carpet', 'Sofa', 'Wallpaper'].map(type => (
                   <button

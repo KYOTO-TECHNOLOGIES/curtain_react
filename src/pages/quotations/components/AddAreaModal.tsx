@@ -1,15 +1,8 @@
 import { useId } from 'react';
 import { Home, Plus, Tag } from 'lucide-react';
 import Modal from '../../../components/ui/Modal';
+import { AREA_TYPE_SUGGESTIONS } from '../hooks/useSurfaceTypes';
 import './AddAreaModal.css';
-
-const AREA_TYPE_SUGGESTIONS = [
-  'Master Bedroom',
-  'Living Room',
-  'Kitchen',
-  'Bathroom',
-  'Office',
-];
 
 interface AddAreaModalProps {
   open: boolean;

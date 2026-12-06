@@ -186,7 +186,7 @@ export default function QuotationsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1.5">Work Type ID *</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">Scope of Work ID *</label>
               <input type="number" required value={form.work_type} onChange={(e) => setForm({ ...form, work_type: Number(e.target.value) })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-[#2b5c8f]/20 focus:border-[#2b5c8f]/40 transition-all text-sm" />
             </div>
             <div>

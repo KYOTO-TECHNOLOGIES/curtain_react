@@ -503,7 +503,7 @@ export default function QuotationDetailPage() {
       <DetailHeader
         id={quotation.id}
         customer={quotation.customer_name}
-        project={quotation.work_type_name}
+        project={Array.from(new Set(quotation.areas?.flatMap((area) => area.surfaces.map((surface) => surface.work_type_name).filter(Boolean)))).join(', ') || quotation.work_type_name}
         onBack={() => navigate('/quotations')}
         onEdit={() => navigate(`/quotations/${quotation.id}/edit`)}
         isEditing={isEditing}

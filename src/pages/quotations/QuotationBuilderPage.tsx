@@ -13,7 +13,6 @@ import {
   AlertTriangle,
   X,
 } from 'lucide-react';
-import { SelectMenu } from '../../components/ui/SelectMenu';
 import { normalizeFeatures } from '../../lib/catalogHelpers';
 import {
   calculateCatalogSurfaceTotal,
@@ -21,6 +20,7 @@ import {
   resolvedChargeIds,
 } from '../../lib/quotationPricing';
 import { appointmentsApi } from '../../api/appointments';
+import { customersApi } from '../../api/customers';
 import {
   catalogApi,
   type FabricType,
@@ -52,6 +52,7 @@ import type { AppointmentDetail, AppointmentListItem } from '../../types';
 
 interface BuilderSurface {
   tempId: string;
+  work_type?: number | null;
   surface_name: string;
   surface_type: string;
   width_cm: number;
@@ -102,6 +103,7 @@ export default function QuotationBuilderPage() {
   const initializedEditRef = useRef(false);
 
   const appointmentParam = searchParams.get('appointment') || '';
+  const customerParam = Number(searchParams.get('customer')) || 0;
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string>(appointmentParam);
 
   useEffect(() => {
@@ -149,6 +151,12 @@ export default function QuotationBuilderPage() {
     enabled: !!selectedAppointmentId,
   });
 
+  const { data: directCustomerRes, isLoading: directCustomerLoading, isError: directCustomerError } = useQuery({
+    queryKey: ['customer', customerParam],
+    queryFn: () => customersApi.get(customerParam),
+    enabled: !!customerParam,
+  });
+
   const { data: editQuotationRes, isLoading: editQuotationLoading, isError: editQuotationError } = useQuery({
     queryKey: ['quotation', editId, 'edit'],
     queryFn: () => quotationsApi.get(editId!),
@@ -176,15 +184,13 @@ export default function QuotationBuilderPage() {
   });
 
   const { data: motorsRes, isLoading: motorsLoading, isError: motorsError } = useQuery({
-    queryKey: ['motors', quotationSettings.work_type],
-    queryFn: () => catalogApi.motors({ work_type: quotationSettings.work_type }),
-    enabled: !!quotationSettings.work_type,
+    queryKey: ['motors', 'all'],
+    queryFn: () => catalogApi.motors(),
   });
 
   const { data: chargesRes, isLoading: chargesLoading, isError: chargesError } = useQuery({
-    queryKey: ['charges', quotationSettings.work_type],
-    queryFn: () => catalogApi.charges({ work_type: quotationSettings.work_type }),
-    enabled: !!quotationSettings.work_type,
+    queryKey: ['charges', 'all'],
+    queryFn: () => catalogApi.charges(),
   });
 
   const { data: quotationsRes } = useQuery({
@@ -207,11 +213,17 @@ export default function QuotationBuilderPage() {
   const motors = toArray<MotorType>(motorsRes);
   const workTypes = toArray<WorkType>(workTypesRes);
   const includedCharges = toArray<ChargeTemplate>(chargesRes);
-  const selectedWorkType = workTypes.find((workType) => workType.id === quotationSettings.work_type) || workTypes[0];
-  const workTypeFeatures = selectedWorkType ? normalizeFeatures(selectedWorkType.features) : undefined;
-  const availableFabricTypes = fabricTypes.filter(
-    (fabricType) => Number(fabricType.work_type) === Number(selectedWorkType?.id),
-  );
+
+  const surfaceScope = (surface: BuilderSurface) => workTypes.find((scope) => scope.id === surface.work_type);
+  const scopeCharges = (scope?: WorkType) => {
+    const flags = normalizeFeatures(scope?.features);
+    const ids = new Set(scope?.charge_ids ?? scope?.charges?.map((charge) => charge.id) ?? []);
+    return includedCharges.filter((charge) => ids.has(charge.id) && (charge.kind === 'pelmet' ? flags.pelmet : flags.charges));
+  };
+  const scopeMotors = (scope?: WorkType) => {
+    const ids = new Set(scope?.motor_ids ?? scope?.motors?.map((motor) => motor.id) ?? []);
+    return normalizeFeatures(scope?.features).motor ? motors.filter((motor) => ids.has(motor.id)) : [];
+  };
 
   useEffect(() => {
     if (workTypes.length > 0 && !workTypes.some((workType) => workType.id === quotationSettings.work_type)) {
@@ -238,6 +250,7 @@ export default function QuotationBuilderPage() {
       sort_order: area.sort_order ?? areaIndex,
       surfaces: (area.surfaces || []).map((surface, surfaceIndex) => ({
         tempId: String(surface.id ?? `edit-surface-${areaIndex}-${surfaceIndex}`),
+        work_type: surface.work_type ?? Number(quotation.work_type),
         surface_name: surface.surface_name,
         surface_type: surface.surface_type,
         width_cm: Number(surface.width_cm) || 0,
@@ -261,7 +274,7 @@ export default function QuotationBuilderPage() {
     return ids;
   }, [quotationsRes, editId]);
   const isAppointmentQuoted = (a?: { id: number | string; status?: string; has_quotation?: boolean; quotation_id?: number | string | null } | null) =>
-    !!a && (!!a.has_quotation || !!a.quotation_id || a.status === 'quoted' || quotedAppointmentIds.has(String(a.id)));
+    !!a && (typeof a.has_quotation === 'boolean' ? a.has_quotation : !!a.quotation_id || a.status === 'quoted' || quotedAppointmentIds.has(String(a.id)));
 
   const fetchedAppointments: AppointmentListItem[] = toArray<AppointmentListItem>(appointmentsRes);
   const selectedAppointment: AppointmentDetail | null = selectedAppointmentRes?.data || null;
@@ -298,7 +311,7 @@ export default function QuotationBuilderPage() {
     (appointment) => String(appointment.id) === selectedAppointmentId
   );
   const selectableAppointments = appointments.filter(
-    (appointment) => appointment.status !== 'cancelled' && !isAppointmentQuoted(appointment)
+    (appointment) => appointment.status !== 'cancelled' && !isAppointmentQuoted(appointment) && (!customerParam || Number(appointment.customer) === customerParam)
   );
   const selectedAlreadyQuoted = !isEditing &&
     !!selectedAppointmentId && (isAppointmentQuoted(selectedAppointment) || isAppointmentQuoted(selectedAppointmentSummary));
@@ -306,12 +319,13 @@ export default function QuotationBuilderPage() {
     (appointment) => String(appointment.id) === selectedAppointmentId || selectableAppointments.includes(appointment)
   );
   const editQuotation = editQuotationRes?.data;
-  const selectedCustomerId = selectedAppointment?.customer?.id ?? selectedAppointmentSummary?.customer ?? editQuotation?.customer;
+  const directCustomer = directCustomerRes?.data;
+  const selectedCustomerId = selectedAppointment?.customer?.id ?? selectedAppointmentSummary?.customer ?? directCustomer?.id ?? editQuotation?.customer;
   const selectedCustomerName =
-    selectedAppointment?.customer?.full_name || selectedAppointmentSummary?.customer_name || editQuotation?.customer_name || '';
-  const selectedCustomerEmail = selectedAppointment?.customer?.email || editQuotation?.customer_email || '';
+    selectedAppointment?.customer?.full_name || selectedAppointmentSummary?.customer_name || directCustomer?.full_name || editQuotation?.customer_name || '';
+  const selectedCustomerEmail = selectedAppointment?.customer?.email || directCustomer?.email || editQuotation?.customer_email || '';
   const selectedCustomerPhone =
-    selectedAppointment?.customer?.phone || selectedAppointmentSummary?.customer_phone || editQuotation?.customer_phone || '';
+    selectedAppointment?.customer?.phone || selectedAppointmentSummary?.customer_phone || directCustomer?.phone || editQuotation?.customer_phone || '';
   const validityMessage = getValidityMessage(quotationSettings.valid_until);
   const surfaceCount = areas.reduce((count, area) => count + area.surfaces.length, 0);
 
@@ -347,18 +361,9 @@ export default function QuotationBuilderPage() {
       return;
     }
 
-    const defaultFabricId = availableFabricTypes[0]?.id || 0;
-    const defaultModels = models.filter(
-      (m: any) => Number(m.fabric_type?.id ?? m.fabric_type ?? m.fabric_type_id ?? 0) === Number(defaultFabricId)
-    );
-    const defaultModelId = defaultModels[0]?.id || 0;
-    const defaultItems = items.filter(
-      (i: any) => Number(i.model?.id ?? i.model ?? i.model_id ?? 0) === Number(defaultModelId)
-    );
-    const defaultItem = defaultItems[0] as any;
-    const defaultControlCharge = includedCharges.find((charge) => charge.kind === 'manual');
     const newSurface: BuilderSurface = {
-      tempId: Date.now().toString(),
+      tempId: crypto.randomUUID(),
+      work_type: null,
       surface_name: newSurfaceData.surface_name,
       surface_type: newSurfaceData.surface_type,
       width_cm: parseFloat(newSurfaceData.width_cm),
@@ -367,11 +372,11 @@ export default function QuotationBuilderPage() {
       special_requirements: newSurfaceData.special_requirements,
       sort_order: 0,
       spec: {
-        fabric_type: defaultFabricId,
-        model: defaultModelId,
-        catalog_item: defaultItem?.id || 0,
-        fabric_code: defaultItem?.code || '',
-        unit_price_per_m2: defaultItem?.price_per_unit || defaultItem?.unit_price_per_m2 || '0',
+        fabric_type: 0,
+        model: 0,
+        catalog_item: 0,
+        fabric_code: '',
+        unit_price_per_m2: '0',
         motor_control_type: 'manual',
         motor_type: null,
         motor_price_per_unit: '0',
@@ -379,7 +384,7 @@ export default function QuotationBuilderPage() {
         motor_pricing_unit: 'm2',
         price_overrides: {},
         charge_lines: [],
-        selected_charge_ids: defaultControlCharge ? [defaultControlCharge.id] : [],
+        selected_charge_ids: [],
         smart_integration: false,
         alexa_quantity: 0,
         alexa_unit_price: '0',
@@ -464,9 +469,29 @@ export default function QuotationBuilderPage() {
     );
   };
 
+  const handleSurfaceScopeChange = (areaId: string, surfaceId: string, scopeId: number) => {
+    const scope = workTypes.find((entry) => entry.id === scopeId);
+    const flags = normalizeFeatures(scope?.features);
+    const manual = scopeCharges(scope).find((charge) => charge.kind === 'manual');
+    setAreas((current) => current.map((area) => area.tempId !== areaId ? area : {
+      ...area, surfaces: area.surfaces.map((surface) => surface.tempId !== surfaceId ? surface : {
+        ...surface, work_type: scopeId, opening_direction: flags.draw ? surface.opening_direction : 'one_way',
+        spec: {
+          ...surface.spec, fabric_type: 0, model: 0, catalog_item: 0, fabric_code: '', unit_price_per_m2: 0,
+          motor_control_type: 'manual', motor_type: null, motor_price_per_unit: 0, motor_quantity: 1,
+          selected_charge_ids: manual ? [manual.id] : [], charge_lines: [], price_overrides: {},
+          smart_integration: false, alexa_quantity: 0, alexa_unit_price: 0,
+          pelmet_enabled: false, pelmet_width_cm: 0, pelmet_price_per_metre: 0, addon_label: '', addon_amount: 0,
+        },
+      }),
+    }));
+    setSurfaceFieldErrors({});
+    setConfigurationError(null);
+  };
+
   const handleSaveQuotation = async () => {
-    if (!selectedAppointmentId && !isEditing) {
-      showToast('Please select an appointment', 'error');
+    if (!selectedAppointmentId && !customerParam && !isEditing) {
+      showToast('Please select a customer or appointment', 'error');
       return;
     }
 
@@ -495,6 +520,10 @@ export default function QuotationBuilderPage() {
       showToast('Discount must be between 0 and 100%.', 'error');
       return;
     }
+    if (areas.some((area) => area.surfaces.some((surface) => !surfaceScope(surface)))) {
+      showToast('Choose a scope of work for every surface.', 'error');
+      return;
+    }
     const invalidQuantity = areas.some((area) => area.surfaces.some(({ spec }) =>
       !Number.isInteger(spec.motor_quantity ?? 1) || (spec.motor_quantity ?? 1) < 1 || (spec.motor_quantity ?? 1) > 9999 ||
       (spec.charge_lines || []).some((line) => !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 9999)
@@ -516,7 +545,7 @@ export default function QuotationBuilderPage() {
         appointment: selectedAppointment?.id ?? (selectedAppointmentId || editQuotation?.appointment || null),
         status: editQuotation?.status ?? 'draft',
         quote_type: quotationSettings.quote_type,
-        work_type: quotationSettings.work_type,
+        work_type: areas[0].surfaces[0].work_type,
         valid_until: quotationSettings.valid_until,
         discount_percentage: quotationSettings.discount_percentage,
         show_price_breakdown: quotationSettings.show_price_breakdown,
@@ -526,6 +555,12 @@ export default function QuotationBuilderPage() {
           sort_order: area.sort_order,
           surfaces: area.surfaces.map((surface) => {
             const spec = { ...surface.spec };
+            const scope = surfaceScope(surface);
+            const includedCharges = scopeCharges(scope);
+            const flags = normalizeFeatures(scope?.features);
+            if (!flags.motor) { spec.motor_control_type = 'manual'; spec.motor_type = null; }
+            if (!flags.pelmet) spec.pelmet_enabled = false;
+            if (!flags.charges) { spec.smart_integration = false; spec.alexa_quantity = 0; spec.addon_amount = 0; }
             const selectedItem = items.find((item) => item.id === Number(spec.catalog_item));
             const selectedMotor = motors.find((motor) => motor.id === Number(spec.motor_type));
             spec.unit_price_per_m2 = selectedItem?.price_per_unit ?? spec.unit_price_per_m2;
@@ -551,11 +586,12 @@ export default function QuotationBuilderPage() {
             spec.addon_label = extras.map((charge) => charge.name).join(', ');
             spec.addon_amount = 0;
             return {
+              work_type: surface.work_type,
               surface_name: surface.surface_name,
               surface_type: surface.surface_type,
               width_cm: surface.width_cm,
               height_cm: surface.height_cm,
-              opening_direction: surface.opening_direction || 'one_way',
+              opening_direction: flags.draw ? surface.opening_direction || 'one_way' : 'one_way',
               special_requirements: surface.special_requirements,
               sort_order: surface.sort_order,
               spec,
@@ -567,16 +603,6 @@ export default function QuotationBuilderPage() {
       const res = isEditing && editId
         ? await quotationsApi.update(editId, payload)
         : await quotationsApi.create(payload);
-
-      if (!isEditing && selectedAppointmentId) {
-        try {
-          if (selectedAppointment?.status !== 'cancelled') {
-            await appointmentsApi.update(selectedAppointmentId, { status: 'quoted' as any });
-          }
-        } catch (statusErr) {
-          console.warn('Could not auto-update appointment status to quoted:', statusErr);
-        }
-      }
 
       showToast(isEditing ? 'Quotation updated successfully' : 'Quotation created successfully', 'success');
       navigate(`/quotations/${res.data.id}`);
@@ -629,13 +655,14 @@ export default function QuotationBuilderPage() {
     }
   };
 
-  const calculateSurfaceTotal = (spec: SurfaceSpec, widthCm: number, heightCm: number) => {
+  const calculateSurfaceTotal = (spec: SurfaceSpec, widthCm: number, heightCm: number, workTypeId?: number | null) => {
+    const scope = workTypes.find((entry) => entry.id === workTypeId);
     return calculateCatalogSurfaceTotal(
       { ...spec, unit_price_per_m2: items.find((item) => item.id === Number(spec.catalog_item))?.price_per_unit ?? spec.unit_price_per_m2, motor_price_per_unit: motors.find((motor) => motor.id === Number(spec.motor_type))?.price_per_m2 ?? spec.motor_price_per_unit },
       widthCm,
       heightCm,
-      selectedWorkType?.pricing_unit,
-      includedCharges,
+      scope?.pricing_unit,
+      scopeCharges(scope),
       quotationSettings.quote_type === 'b2b',
     ).toFixed(2);
   };
@@ -643,7 +670,7 @@ export default function QuotationBuilderPage() {
   const pricingLoading = workTypesLoading || itemsLoading || motorsLoading || chargesLoading;
   const pricingError = workTypesError || itemsError || motorsError || chargesError;
   const draftTotals = calculateQuotationTotals(
-    areas.reduce((sum, area) => sum + area.surfaces.reduce((areaSum, surface) => areaSum + Number(calculateSurfaceTotal(surface.spec, surface.width_cm, surface.height_cm)), 0), 0),
+    areas.reduce((sum, area) => sum + area.surfaces.reduce((areaSum, surface) => areaSum + Number(calculateSurfaceTotal(surface.spec, surface.width_cm, surface.height_cm, surface.work_type)), 0), 0),
     quotationSettings.discount_percentage,
   );
   const assigneeName = selectedAppointment
@@ -694,6 +721,10 @@ export default function QuotationBuilderPage() {
         <div className="qb-general-grid">
           <div className="qb-general-column">
             <div className="qb-field">
+              {customerParam > 0 && (
+                <p className="mb-2 text-sm text-slate-600">Appointment is optional for this customer quotation.</p>
+              )}
+              {directCustomerError && <p role="alert" className="text-rose-600">This customer is not available to your account.</p>}
               <div className="relative">
                 {appointmentsLoading ? (
                   <div className="qb-appointment-loading flex items-center justify-center py-3 bg-slate-50 border border-slate-100 rounded-xl">
@@ -717,66 +748,18 @@ export default function QuotationBuilderPage() {
               </div>
             )}
 
-            {selectedAppointmentId && (
+            {(selectedAppointmentId || customerParam || isEditing) && (
               <CustomerSummary
                 customerName={selectedCustomerName}
                 customerEmail={selectedCustomerEmail}
                 customerPhone={selectedCustomerPhone}
-                isLoading={selectedAppointmentLoading}
+                isLoading={selectedAppointmentLoading || directCustomerLoading}
               />
             )}
             <div className="qb-assignee"><span>Assigned to</span><strong>{assigneeName}</strong></div>
           </div>
 
           <div className="qb-general-column">
-            <div className="qb-field">
-              <label id="quotation-work-type-label" className="qb-field-label block text-[15px] font-bold text-slate-700 mb-2">
-                Work Type
-              </label>
-              <SelectMenu
-                id="quotation-work-type"
-                value={String(selectedWorkType?.id || quotationSettings.work_type)}
-                options={workTypes.map((wt) => ({
-                  value: String(wt.id),
-                  label: wt.name,
-                  suffix: `#${wt.id}`,
-                }))}
-                onChange={(val) => {
-                  setQuotationSettings({ ...quotationSettings, work_type: Number(val) });
-                  setAreas((currentAreas) => currentAreas.map((area) => ({
-                    ...area,
-                    surfaces: area.surfaces.map((surface) => ({
-                      ...surface,
-                      spec: {
-                        ...surface.spec,
-                        fabric_type: 0,
-                        model: 0,
-                        catalog_item: 0,
-                        unit_price_per_m2: 0,
-                        motor_type: null,
-                        motor_price_per_unit: 0,
-                        selected_charge_ids: [],
-                        charge_lines: [],
-                        price_overrides: {},
-                        motor_quantity: 1,
-                        smart_integration: false,
-                        alexa_quantity: 0,
-                        alexa_unit_price: 0,
-                        pelmet_enabled: false,
-                        pelmet_width_cm: 0,
-                        pelmet_price_per_metre: 0,
-                        addon_label: '',
-                        addon_amount: 0,
-                      },
-                    })),
-                  })));
-                  setSurfaceFieldErrors({});
-                  setConfigurationError(null);
-                }}
-                ariaLabel="Work Type"
-                ariaLabelledBy="quotation-work-type-label"
-              />
-            </div>
             <div className="qb-field">
               <span className="qb-field-label block text-[15px] font-bold text-slate-700 mb-2">Quotation Type</span>
               <QuotationTypeCards
@@ -836,7 +819,7 @@ export default function QuotationBuilderPage() {
       </section>
 
       {/* Step 2: Areas and Surfaces */}
-      {(selectedAppointmentId || isEditing) && (
+      {(selectedAppointmentId || customerParam || isEditing) && (
         <>
           {configurationError && (
             <div className="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start justify-between gap-3 shadow-sm">
@@ -913,6 +896,10 @@ export default function QuotationBuilderPage() {
                           <ChevronRight className={`qbc-area-chevron${isAreaExpanded ? ' is-open' : ''}`} aria-hidden="true" />
                         </button>
                         <div className="qbc-area-actions">
+                          <button type="button" className="qbc-area-add-surface-button" aria-label={`Add surface to ${areaTitle}`}
+                            onClick={() => { setExpandedAreaId(area.tempId); setSelectedAreaForSurface(area.tempId); setShowAddSurfaceModal(true); }}>
+                            <Plus size={16} aria-hidden="true" /> Add Surface
+                          </button>
                           <div className="qbc-area-type-field">
                             <Home size={16} aria-hidden="true" />
                             <select
@@ -970,19 +957,22 @@ export default function QuotationBuilderPage() {
                                   surface={surface}
                                   isB2B={quotationSettings.quote_type === 'b2b'}
                                   showTotal={quotationSettings.show_price_breakdown}
-                                  fabricTypes={availableFabricTypes}
+                                  fabricTypes={fabricTypes.filter((entry) => Number(entry.work_type) === surface.work_type)}
                                   models={models}
                                   items={items}
-                                  motors={motors}
-                                  features={workTypeFeatures}
-                                  workTypeName={selectedWorkType?.name}
-                                  pricingUnit={selectedWorkType?.pricing_unit}
-                                  charges={includedCharges}
+                                  motors={scopeMotors(surfaceScope(surface))}
+                                  features={normalizeFeatures(surfaceScope(surface)?.features)}
+                                  workTypes={workTypes}
+                                  workTypeId={surface.work_type}
+                                  onWorkTypeChange={(id) => handleSurfaceScopeChange(area.tempId, surface.tempId, id)}
+                                  workTypeName={surfaceScope(surface)?.name}
+                                  pricingUnit={surfaceScope(surface)?.pricing_unit}
+                                  charges={scopeCharges(surfaceScope(surface))}
                                   fieldErrors={surfaceFieldErrors[surface.tempId]}
                                   onDelete={() => handleDeleteSurface(area.tempId, surface.tempId)}
                                   onUpdateSpec={(updates) => handleUpdateSurfaceSpec(area.tempId, surface.tempId, updates)}
                                   onUpdateSurface={(updates) => handleUpdateSurface(area.tempId, surface.tempId, updates)}
-                                  calculateTotal={calculateSurfaceTotal}
+                                  calculateTotal={(spec, width, height) => calculateSurfaceTotal(spec, width, height, surface.work_type)}
                                 />
                               ))}
                             </div>
@@ -1014,7 +1004,7 @@ export default function QuotationBuilderPage() {
           {/* Save Button */}
           <StickyActionBar
             isSaving={isSaving}
-            canSave={!isSaving && !pricingLoading && !pricingError && quotationSettings.discount_percentage >= 0 && quotationSettings.discount_percentage <= 100 && !selectedAlreadyQuoted && (!!selectedAppointmentId || isEditing) && !!selectedCustomerId && areas.length > 0}
+            canSave={!isSaving && !pricingLoading && !pricingError && quotationSettings.discount_percentage >= 0 && quotationSettings.discount_percentage <= 100 && !selectedAlreadyQuoted && !!selectedCustomerId && areas.length > 0}
             onCancel={() => navigate(isEditing && editId ? `/quotations/${editId}` : '/quotations')}
             onSave={handleSaveQuotation}
           />

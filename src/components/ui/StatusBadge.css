@@ -85,7 +85,8 @@
 .status-badge-approved,
 .status-badge-accepted,
 .status-badge-installed,
-.status-badge-paid {
+.status-badge-paid,
+.status-badge-active {
   background-color: #E8F8F2;
   border-color: rgba(16, 185, 129, 0.2);
   color: #059669;
@@ -94,16 +95,19 @@
 .status-badge-approved .status-badge-dot,
 .status-badge-accepted .status-badge-dot,
 .status-badge-installed .status-badge-dot,
-.status-badge-paid .status-badge-dot {
+.status-badge-paid .status-badge-dot,
+.status-badge-active .status-badge-dot {
   background-color: #10B981;
 }
 
-.status-badge-closed {
+.status-badge-closed,
+.status-badge-inactive {
   background-color: #F1F5F9;
   border-color: rgba(100, 116, 139, 0.2);
   color: #475569;
 }
-.status-badge-closed .status-badge-dot {
+.status-badge-closed .status-badge-dot,
+.status-badge-inactive .status-badge-dot {
   background-color: #64748B;
 }
 
