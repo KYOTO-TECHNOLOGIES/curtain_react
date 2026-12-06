@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:pricing": "node --experimental-strip-types --test tests/quotationPricing.test.ts"
+    "test:pricing": "node --experimental-strip-types --test tests/quotationPricing.test.ts",
+    "test:draft-ids": "node --experimental-strip-types --test tests/draftIds.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.5.7",

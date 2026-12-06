@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { normalizeFeatures } from '../../lib/catalogHelpers';
+import { createDraftId } from '../../lib/draftIds';
 import {
   calculateCatalogSurfaceTotal,
   calculateQuotationTotals,
@@ -336,7 +337,7 @@ export default function QuotationBuilderPage() {
     }
 
     const newArea: BuilderArea = {
-      tempId: Date.now().toString(),
+      tempId: createDraftId('area'),
       area_type: newAreaData.type,
       display_name: newAreaData.display_name,
       sort_order: areas.length,
@@ -362,7 +363,7 @@ export default function QuotationBuilderPage() {
     }
 
     const newSurface: BuilderSurface = {
-      tempId: crypto.randomUUID(),
+      tempId: createDraftId('surface'),
       work_type: null,
       surface_name: newSurfaceData.surface_name,
       surface_type: newSurfaceData.surface_type,

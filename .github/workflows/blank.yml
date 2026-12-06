@@ -36,6 +36,7 @@ jobs:
         run: |
           npm ci
           npm run test:pricing
+          npm run test:draft-ids
           npm run build
 
       - name: Deploy matching backend, migrate, and restart application

@@ -338,7 +338,7 @@ export default function AddSurfaceModal({
       return;
     }
     const animate = (now: number) => {
-      const progress = Math.min(1, (now - start) / 250);
+      const progress = Math.max(0, Math.min(1, (now - start) / 250));
       const eased = 1 - (1 - progress) ** 3;
       setPreview({
         width: from.width + (to.width - from.width) * eased,
@@ -359,8 +359,8 @@ export default function AddSurfaceModal({
     return () => clearTimeout(timer);
   }, [width, height, hasDimensions, numericWidth, numericHeight, area]);
 
-  const displayWidth = preview.width;
-  const displayHeight = preview.height;
+  const displayWidth = Math.max(0, preview.width);
+  const displayHeight = Math.max(0, preview.height);
   const previewSizeText = hasDimensions
     ? `${numericWidth} × ${numericHeight} cm`
     : '';
