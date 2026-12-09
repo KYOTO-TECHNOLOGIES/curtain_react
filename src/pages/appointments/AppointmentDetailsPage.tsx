@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { appointmentsApi } from '../../api/appointments';
 import { RescheduleAppointmentModal } from '../../components/appointments/RescheduleAppointmentModal';
 import { AppointmentQuotationsCard } from '../../components/appointments/detail/AppointmentQuotationsCard';
+import { RescheduleHistoryCard } from '../../components/appointments/detail/RescheduleHistoryCard';
 import { usersApi } from '../../api/users';
 import { useToast } from '../../components/ui/Toast';
 import { DetailHeader } from '../../components/appointments/detail/DetailHeader';
@@ -410,14 +411,11 @@ export default function AppointmentDetailsPage() {
             </div>
           )}
           <AppointmentQuotationsCard appointmentId={appointment.id} allowCreate={appointment.status !== 'cancelled' && (!isEditing || JSON.stringify(formState) === JSON.stringify(buildFormState(appointment)))} />
-          {!!appointment.reschedule_history?.length && <section className="ad-card p-5" aria-label="Rescheduling history">
-            <h2 className="font-semibold mb-3">Rescheduling history</h2>
-            {appointment.reschedule_history.map((entry) => <div key={entry.id} className="mb-4 text-sm">
-              <p className="font-medium">{entry.reason}</p>
-              <p>{entry.previous_date} {entry.previous_time.slice(0, 5)} → {entry.new_date} {entry.new_time.slice(0, 5)}</p>
-              <p className="text-slate-500">{entry.user_name || 'User'} · {new Date(entry.created_at).toLocaleString()}</p>
-            </div>)}
-          </section>}
+          {!!appointment.reschedule_history?.length && (
+            <div className="ad-reveal" style={{ '--i': 5 } as React.CSSProperties}>
+              <RescheduleHistoryCard history={appointment.reschedule_history} />
+            </div>
+          )}
         </div>
 
         <div className="ad-aside" ref={asideRef} data-sticky={asideSticky}>

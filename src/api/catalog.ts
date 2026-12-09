@@ -53,9 +53,13 @@ export interface MotorType {
   id: number;
   name: string;
   price_per_m2: string;
+  /** 'm2' = charged per meter (m²), 'flat' = fixed charge per motor */
+  pricing_unit?: MotorPricingUnit | string;
   created_at?: string;
   updated_at?: string;
 }
+
+export type MotorPricingUnit = 'm2' | 'flat';
 
 export type ChargeKind = 'manual' | 'motorized' | 'alexa' | 'pelmet' | 'other';
 export type ChargeUnit = 'm2' | 'm' | 'flat';
@@ -82,6 +86,22 @@ export interface CatalogItem {
   image: string | null;
   created_at?: string;
   updated_at?: string;
+}
+
+/** Sends multipart form data when an option image file is attached, JSON otherwise. */
+function toItemBody(data: Partial<CatalogItem>, imageFile?: File | null): Partial<CatalogItem> | FormData {
+  if (!imageFile) return data;
+  const body = new FormData();
+  Object.entries(data).forEach(([key, value]) => {
+    if (key === 'image' || value === undefined || value === null) return;
+    body.append(key, String(value));
+  });
+  body.append('image', imageFile);
+  return body;
+}
+
+function itemRequestConfig(imageFile?: File | null) {
+  return imageFile ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined;
 }
 
 export const catalogApi = {
@@ -128,11 +148,11 @@ export const catalogApi = {
   items: () =>
     api.get<CatalogItem[]>('catalog/options/'),
 
-  createItem: (data: Partial<CatalogItem>) =>
-    api.post<CatalogItem>('catalog/options/', data),
+  createItem: (data: Partial<CatalogItem>, imageFile?: File | null) =>
+    api.post<CatalogItem>('catalog/options/', toItemBody(data, imageFile), itemRequestConfig(imageFile)),
 
-  updateItem: (id: number, data: Partial<CatalogItem>) =>
-    api.patch<CatalogItem>(`catalog/options/${id}/`, data),
+  updateItem: (id: number, data: Partial<CatalogItem>, imageFile?: File | null) =>
+    api.patch<CatalogItem>(`catalog/options/${id}/`, toItemBody(data, imageFile), itemRequestConfig(imageFile)),
 
   deleteItem: (id: number) =>
     api.delete(`catalog/options/${id}/`),
