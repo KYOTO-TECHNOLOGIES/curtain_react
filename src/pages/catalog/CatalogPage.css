@@ -1755,3 +1755,22 @@
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ── Option image upload ─────────────────────────── */
+.catalog-item-optional { font-size: 11.5px; font-weight: 500; color: #94a3b8; }
+.catalog-item-image-upload { display: flex; align-items: center; gap: 14px; padding: 12px; border: 1.5px dashed #cbd5e1; border-radius: 14px; background: #f8fafc; transition: border-color .2s ease, background .2s ease; }
+.catalog-item-image-upload.has-image { border-style: solid; border-color: #e2e8f0; background: #fff; }
+.catalog-item-image-thumb { width: 64px; height: 64px; flex-shrink: 0; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: #eef4fa; color: #2f5d8f; border: 1px solid #e2e8f0; }
+.catalog-item-image-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.catalog-item-image-thumb svg { width: 22px; height: 22px; opacity: .7; }
+.catalog-item-image-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.catalog-item-image-meta strong { font-size: 13px; font-weight: 600; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.catalog-item-image-meta > span { font-size: 11.5px; color: #94a3b8; }
+.catalog-item-image-actions { display: flex; gap: 8px; margin-top: 6px; }
+.catalog-item-image-actions button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 9px; border: 1px solid #dbe5f0; background: #eef4fa; color: #2f5d8f; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.catalog-item-image-actions button:hover:not(:disabled) { background: #e2ecf6; border-color: #c4d5e8; }
+.catalog-item-image-actions button.is-danger { background: #fff1f2; border-color: #fecdd3; color: #e11d48; }
+.catalog-item-image-actions button.is-danger:hover:not(:disabled) { background: #ffe4e6; }
+.catalog-item-image-actions button:disabled { opacity: .55; cursor: not-allowed; }
+.catalog-item-image-hint { margin: 0; padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 12.5px; color: #64748b; }
+.catalog__item-thumb { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; border: 1px solid #e2e8f0; display: inline-grid; place-items: center; background: #f8fafc; color: #94a3b8; vertical-align: middle; }

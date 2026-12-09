@@ -17,6 +17,8 @@ import {
   Lock,
   AlertTriangle,
   ArrowRight,
+  ImageIcon,
+  ImagePlus,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -138,6 +140,11 @@ export default function CatalogPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [formData, setFormData] = useState<any>({});
+  const [itemImageFile, setItemImageFile] = useState<File | null>(null);
+  const [itemImagePreview, setItemImagePreview] = useState<string | null>(null);
+  const [removeItemImage, setRemoveItemImage] = useState(false);
+  const [itemImageError, setItemImageError] = useState<string | null>(null);
+  const itemImageInputRef = useRef<HTMLInputElement>(null);
   const initialValuesRef = useRef<Record<string, unknown> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const tabListRef = useRef<HTMLDivElement>(null);
@@ -263,7 +270,7 @@ export default function CatalogPage() {
   const tabColumns: Record<TabType, string[]> = {
     'work-types': ['id', 'name', 'pricing_unit', 'features', 'includes'],
     models: ['id', 'work_type_name', 'name'],
-    items: ['id', 'work_type_name', 'model_name', 'name', 'price_per_unit'],
+    items: ['id', 'image', 'work_type_name', 'model_name', 'name', 'price_per_unit'],
     motors: ['id', 'name', 'price_per_m2', 'used_by'],
     charges: ['id', 'name', 'kind', 'unit', 'price', 'description'],
   };
@@ -314,6 +321,48 @@ export default function CatalogPage() {
   const previewName = String(formData.name ?? '');
   const previewPrice = String(formData.price_per_unit ?? '');
   const previewPriceText = previewPrice ? formatMoney(previewPrice) : '0.00';
+
+  // Option image handling (only when the scope of work has "Item Images" enabled)
+  const itemWorkTypeId = Number(formData.work_type ?? previewModel?.work_type ?? 0);
+  const itemWorkType = workTypes.find((scope) => Number(scope.id) === itemWorkTypeId);
+  const itemImagesEnabled = Boolean(itemWorkType?.features?.images);
+  const existingItemImage = typeof formData.image === 'string' && formData.image ? formData.image : null;
+  const shownItemImage = itemImagePreview || (removeItemImage ? null : existingItemImage);
+
+  useEffect(() => {
+    if (!itemImagePreview) return;
+    return () => URL.revokeObjectURL(itemImagePreview);
+  }, [itemImagePreview]);
+
+  function resetItemImage() {
+    setItemImageFile(null);
+    setItemImagePreview(null);
+    setRemoveItemImage(false);
+    setItemImageError(null);
+  }
+
+  const handleItemImageSelect = (file?: File | null) => {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setItemImageError('Use a JPG, PNG or WEBP image.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setItemImageError('Image must be 10 MB or smaller.');
+      return;
+    }
+    setItemImageError(null);
+    setRemoveItemImage(false);
+    setItemImageFile(file);
+    setItemImagePreview(URL.createObjectURL(file));
+  };
+
+  const handleItemImageRemove = () => {
+    setItemImageFile(null);
+    setItemImagePreview(null);
+    setItemImageError(null);
+    if (existingItemImage) setRemoveItemImage(true);
+  };
 
   const isFieldEdited = (key: string, value: unknown) => {
     if (!editingItem || !initialValuesRef.current) return false;
@@ -433,6 +482,7 @@ export default function CatalogPage() {
 
   // Open Create Modal
   const openCreate = () => {
+    resetItemImage();
     setEditingItem(null);
     setFieldErrors({});
     setWorkTypeWarning(null);
@@ -456,8 +506,8 @@ export default function CatalogPage() {
       setFormData({ name: '', price: '', unit: 'flat', kind: 'other', description: '' });
       initialValuesRef.current = { name: '', price: '', unit: 'flat', kind: 'other', description: '' };
     } else if (activeTab === 'motors') {
-      setFormData({ name: '', price_per_m2: '' });
-      initialValuesRef.current = { name: '', price_per_m2: '' };
+      setFormData({ name: '', price_per_m2: '', pricing_unit: 'm2' });
+      initialValuesRef.current = { name: '', price_per_m2: '', pricing_unit: 'm2' };
     } else {
       setFormData({});
       initialValuesRef.current = {};
@@ -467,6 +517,7 @@ export default function CatalogPage() {
 
   // Open Edit Modal
   const openEdit = (item: any) => {
+    resetItemImage();
     setEditingItem(item);
     setFieldErrors({});
     setWorkTypeWarning(null);
@@ -504,8 +555,9 @@ export default function CatalogPage() {
       setFormData({
         name: item.name || '',
         price_per_m2: item.price_per_m2 || '',
+        pricing_unit: item.pricing_unit === 'flat' ? 'flat' : 'm2',
       });
-      initialValuesRef.current = { ...item };
+      initialValuesRef.current = { ...item, pricing_unit: item.pricing_unit === 'flat' ? 'flat' : 'm2' };
     } else {
       setFormData({ ...item });
       initialValuesRef.current = { ...item };
@@ -590,6 +642,7 @@ export default function CatalogPage() {
         const payload = {
           name: formData.name.trim(),
           price_per_m2: formData.price_per_m2 ? String(formData.price_per_m2) : '0.00',
+          pricing_unit: formData.pricing_unit === 'flat' ? 'flat' : 'm2',
         };
         if (editingItem) {
           await catalogApi.updateMotor(editingItem.id, payload);
@@ -655,21 +708,21 @@ export default function CatalogPage() {
           setSaving(false);
           return;
         }
+        const itemPayload: Partial<CatalogItem> = {
+          model: formData.model,
+          name: formData.name,
+          price_per_unit: formData.price_per_unit,
+          ...(removeItemImage && !itemImageFile ? { image: null } : {}),
+        };
+        const imageToUpload = itemImagesEnabled ? itemImageFile : null;
         if (editingItem) {
-          await catalogApi.updateItem(editingItem.id, {
-            model: formData.model,
-            name: formData.name,
-            price_per_unit: formData.price_per_unit,
-          });
+          await catalogApi.updateItem(editingItem.id, itemPayload, imageToUpload);
           showToast('Saved', 'success');
         } else {
-          await catalogApi.createItem({
-            model: formData.model,
-            name: formData.name,
-            price_per_unit: formData.price_per_unit,
-          });
+          await catalogApi.createItem(itemPayload, imageToUpload);
           showToast('Saved', 'success');
         }
+        resetItemImage();
         refetchItems();
       }
 
@@ -691,6 +744,7 @@ export default function CatalogPage() {
         if (data.pricing_unit) errors.pricing_unit = Array.isArray(data.pricing_unit) ? data.pricing_unit.join(' ') : String(data.pricing_unit);
         if (data.price) errors.price = Array.isArray(data.price) ? data.price.join(' ') : String(data.price);
         if (data.price_per_m2) errors.price_per_m2 = Array.isArray(data.price_per_m2) ? data.price_per_m2.join(' ') : String(data.price_per_m2);
+        if (data.image) setItemImageError(Array.isArray(data.image) ? data.image.join(' ') : String(data.image));
         if (data.detail) errors.general = String(data.detail);
 
         setFieldErrors(errors);
@@ -855,8 +909,16 @@ export default function CatalogPage() {
                             <td key={column} className={cellClasses} data-label={({ work_type_name: 'Scope of Work', model_name: 'Style', price_per_unit: 'Unit price' }[column] || column.replaceAll('_', ' '))}>
                               <span className="catalog__cell-label">{({ work_type_name: 'Scope of Work', model_name: 'Style', price_per_unit: 'Unit price' }[column] || column.replaceAll('_', ' '))}</span>
 
-                              {/* Scopes of Work Features Chips */}
-                              {activeTab === 'work-types' && column === 'features' ? (
+                              {/* Option image thumbnail */}
+                              {activeTab === 'items' && column === 'image' ? (
+                                item.image ? (
+                                  <img src={item.image} alt={item.name || 'Option image'} className="catalog__item-thumb" loading="lazy" />
+                                ) : (
+                                  <span className="catalog__item-thumb catalog__item-thumb--empty" title="No image">
+                                    <ImageIcon size={14} aria-hidden="true" />
+                                  </span>
+                                )
+                              ) : activeTab === 'work-types' && column === 'features' ? (
                                 <div className="catalog__features-cell">
                                   {FEATURE_METAS.map((meta) => {
                                     const isEnabled = Boolean(item.features?.[meta.key]);
@@ -881,7 +943,7 @@ export default function CatalogPage() {
                                 <span className="catalog__money">
                                   <span className="catalog__currency">AED</span>
                                   <strong>{formatMoney(item.price_per_m2)}</strong>
-                                  <span className="text-xs text-slate-400 font-normal ml-1">/ m²</span>
+                                  <span className="text-xs text-slate-400 font-normal ml-1">{item.pricing_unit === 'flat' ? 'flat' : '/ m²'}</span>
                                 </span>
                               ) : activeTab === 'motors' && column === 'used_by' ? (
                                 <span className="catalog__used-by-chip">
@@ -1223,6 +1285,59 @@ export default function CatalogPage() {
               </div>
             </div>
 
+            <div className="catalog-item-field">
+              <div className="catalog-item-label-row">
+                <label htmlFor="catalog-item-image">Option Image</label>
+                <span className="catalog-item-optional">Optional</span>
+              </div>
+              {itemImagesEnabled ? (
+                <div className={`catalog-item-image-upload${shownItemImage ? ' has-image' : ''}`}>
+                  <div className="catalog-item-image-thumb">
+                    {shownItemImage ? (
+                      <img src={shownItemImage} alt={previewName || 'Option image'} />
+                    ) : (
+                      <ImageIcon aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="catalog-item-image-meta">
+                    <strong>{itemImageFile ? itemImageFile.name : shownItemImage ? 'Current image' : 'No image uploaded'}</strong>
+                    <span>JPG, PNG or WEBP · up to 10 MB</span>
+                    <div className="catalog-item-image-actions">
+                      <button type="button" onClick={() => itemImageInputRef.current?.click()} disabled={saving}>
+                        <ImagePlus size={14} aria-hidden="true" />
+                        {shownItemImage ? 'Replace' : 'Upload image'}
+                      </button>
+                      {shownItemImage && (
+                        <button type="button" className="is-danger" onClick={handleItemImageRemove} disabled={saving}>
+                          <Trash2 size={14} aria-hidden="true" />
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <input
+                    ref={itemImageInputRef}
+                    id="catalog-item-image"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="sr-only"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = '';
+                      handleItemImageSelect(file);
+                    }}
+                  />
+                </div>
+              ) : (
+                <p className="catalog-item-image-hint">
+                  {itemWorkTypeId
+                    ? 'Turn on “Item Images” for this scope of work to upload option images.'
+                    : 'Choose a scope of work first.'}
+                </p>
+              )}
+              {itemImageError && <span className="catalog-field-error">{itemImageError}</span>}
+            </div>
+
             <div className="catalog-item-preview" aria-live="polite" aria-atomic="true">
               <span className="catalog-item-preview-label">Preview</span>
               <div className="catalog-item-preview-row" aria-hidden="true">
@@ -1415,7 +1530,7 @@ export default function CatalogPage() {
                                 </span>
                                 <span className="catalog-picker-row-meta">
                                   <span className="catalog-picker-row-price">
-                                    AED {formatMoney(motor.price_per_m2)} / m²
+                                    AED {formatMoney(motor.price_per_m2)} {motor.pricing_unit === 'flat' ? 'flat' : '/ m²'}
                                   </span>
                                 </span>
                               </label>
@@ -1573,7 +1688,23 @@ export default function CatalogPage() {
                 </div>
                 <div>
                   <label className="block text-[13.5px] font-semibold text-slate-700 mb-1.5">
-                    Price per m² <span className="text-rose-500">*</span>
+                    Charge Type <span className="text-rose-500">*</span>
+                  </label>
+                  <SelectMenu
+                    id="motor-pricing-unit"
+                    value={formData.pricing_unit === 'flat' ? 'flat' : 'm2'}
+                    options={[
+                      { value: 'm2', label: 'Per Meter (m²)' },
+                      { value: 'flat', label: 'Flat Charge' },
+                    ]}
+                    onChange={(val) => setFormData({ ...formData, pricing_unit: val })}
+                    ariaLabel="Motor Charge Type"
+                  />
+                  {fieldErrors.pricing_unit && <span className="catalog-field-error">{fieldErrors.pricing_unit}</span>}
+                </div>
+                <div>
+                  <label className="block text-[13.5px] font-semibold text-slate-700 mb-1.5">
+                    {formData.pricing_unit === 'flat' ? 'Flat Price' : 'Price per m²'} <span className="text-rose-500">*</span>
                   </label>
                   <div className="catalog-item-price-control">
                     <span className="catalog-item-currency-prefix">AED</span>
@@ -1584,7 +1715,7 @@ export default function CatalogPage() {
                       onChange={(e) => setFormData({ ...formData, price_per_m2: e.target.value })}
                       placeholder="180.00"
                     />
-                    <span className="pr-3 text-xs text-slate-400 font-semibold select-none">/ m²</span>
+                    <span className="pr-3 text-xs text-slate-400 font-semibold select-none">{formData.pricing_unit === 'flat' ? 'flat' : '/ m²'}</span>
                   </div>
                   {fieldErrors.price_per_m2 && <span className="catalog-field-error">{fieldErrors.price_per_m2}</span>}
                 </div>

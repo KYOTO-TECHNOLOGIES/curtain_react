@@ -27,14 +27,12 @@ import { useToast } from '../../components/ui/Toast';
 import Modal from '../../components/ui/Modal';
 import AddAreaModal from './components/AddAreaModal';
 import AddSurfaceModal from './components/AddSurfaceModal';
-import { useSurfaceTypes } from './hooks/useSurfaceTypes';
 import type { QuotationDetail, SurfaceSpec } from '../../api/quotations';
 
 export default function QuotationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const surfaceTypes = useSurfaceTypes();
 
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setSaving] = useState(false);
@@ -48,7 +46,7 @@ export default function QuotationDetailPage() {
   const [newAreaData, setNewAreaData] = useState({ type: '', display_name: '' });
   const [newSurfaceData, setNewSurfaceData] = useState({
     surface_name: '',
-    surface_type: 'window_curtain_path',
+    surface_type: '',
     width_cm: '',
     height_cm: '',
     opening_direction: 'one_way',
@@ -258,7 +256,7 @@ export default function QuotationDetailPage() {
 
       const newSurface = {
         surface_name: newSurfaceData.surface_name,
-        surface_type: newSurfaceData.surface_type,
+        surface_type: newSurfaceData.surface_type.trim() || 'Window',
         width_cm: parseFloat(newSurfaceData.width_cm),
         height_cm: parseFloat(newSurfaceData.height_cm),
         opening_direction: newSurfaceData.opening_direction,
@@ -295,7 +293,7 @@ export default function QuotationDetailPage() {
 
     setNewSurfaceData({
       surface_name: '',
-      surface_type: 'window_curtain_path',
+      surface_type: '',
       width_cm: '',
       height_cm: '',
       opening_direction: 'one_way',
@@ -742,7 +740,6 @@ export default function QuotationDetailPage() {
         onTypeChange={(surface_type) => setNewSurfaceData({ ...newSurfaceData, surface_type })}
         onWidthChange={(width_cm) => setNewSurfaceData({ ...newSurfaceData, width_cm })}
         onHeightChange={(height_cm) => setNewSurfaceData({ ...newSurfaceData, height_cm })}
-        typeOptions={surfaceTypes.options}
         openingDirection={newSurfaceData.opening_direction}
         onOpeningDirectionChange={(opening_direction) => setNewSurfaceData({ ...newSurfaceData, opening_direction })}
         openingDirectionOptions={[

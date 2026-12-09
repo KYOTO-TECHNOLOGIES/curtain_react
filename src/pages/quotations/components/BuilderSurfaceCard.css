@@ -1,0 +1,708 @@
+/* ==========================================================================
+   Surface card — structured redesign
+   All rules are scoped under `.qbc-surface-card.scx` so they win over the
+   legacy `.qbc-*` rules in QuotationBuilderPage.css without touching them.
+   ========================================================================== */
+
+.qbc-surface-card.scx {
+  --scx-ink: #0f172a;
+  --scx-text: #334155;
+  --scx-muted: #64748b;
+  --scx-faint: #94a3b8;
+  --scx-border: #e2e8f0;
+  --scx-border-strong: #cbd5e1;
+  --scx-surface: #ffffff;
+  --scx-soft: #f8fafc;
+  --scx-brand: #2f5d8f;
+  --scx-brand-tint: #eef4fa;
+  --scx-control-h: 44px;
+  --scx-radius: 12px;
+  --scx-gap: 16px;
+
+  overflow: visible;
+  border: 1px solid var(--scx-border);
+  border-radius: 18px;
+  background: var(--scx-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -18px rgba(15, 23, 42, 0.18);
+}
+
+.qbc-surface-card.scx:hover {
+  border-color: var(--scx-border-strong);
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.qbc-surface-card.scx .qbc-surface-header {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 14px;
+  min-height: 76px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--scx-border);
+}
+
+.qbc-surface-card.scx .qbc-surface-name {
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-transform: capitalize;
+}
+
+.qbc-surface-card.scx .scx-scope-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: var(--scx-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.qbc-surface-card.scx .qbc-surface-actions {
+  gap: 8px;
+}
+
+.qbc-surface-card.scx .scx-header-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-right: 6px;
+  line-height: 1.15;
+}
+
+.qbc-surface-card.scx .scx-header-total span {
+  color: var(--scx-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.qbc-surface-card.scx .scx-header-total strong {
+  color: var(--scx-ink);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.qbc-surface-card.scx .qbc-collapse-button {
+  border-color: var(--scx-border);
+  background: var(--scx-surface);
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.qbc-surface-card.scx .qbc-collapse-button:hover {
+  border-color: var(--scx-border-strong);
+  background: var(--scx-soft);
+  color: var(--scx-ink);
+}
+
+.qbc-surface-card.scx .qbc-collapse-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(47, 93, 143, 0.2);
+}
+
+/* ── Body / section rhythm ──────────────────────────────────────────────── */
+.qbc-surface-card.scx .qbc-surface-panel .qbc-surface-panel-inner.scx-body {
+  display: grid;
+  gap: 0;
+  padding: 0 18px;
+}
+
+.qbc-surface-card.scx .qbc-surface-panel.is-expanded .qbc-surface-panel-inner.scx-body {
+  padding: 18px 18px 18px;
+}
+
+.qbc-surface-card.scx .scx-stack {
+  display: grid;
+  min-width: 0;
+}
+
+.qbc-surface-card.scx .scx-stack[hidden] {
+  display: none;
+}
+
+.qbc-surface-card.scx .scx-section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 22px 0;
+  border-top: 1px solid var(--scx-border);
+}
+
+.qbc-surface-card.scx .scx-stack > .scx-section:first-child {
+  margin-top: 18px;
+}
+
+/* Primary (product selection) block is emphasised as a soft panel */
+.qbc-surface-card.scx .scx-section--primary {
+  padding: 18px;
+  border: 1px solid #dbe6f2;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #f7faff 0%, #fbfcfe 100%);
+}
+
+.qbc-surface-card.scx .scx-section-head {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.qbc-surface-card.scx .scx-section-badge {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--scx-tone-tint, var(--scx-brand-tint));
+  color: var(--scx-tone, var(--scx-brand));
+}
+
+.qbc-surface-card.scx .scx-section-titles {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.qbc-surface-card.scx .scx-section-title {
+  margin: 0;
+  color: var(--scx-ink);
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  line-height: 1.3;
+}
+
+.qbc-surface-card.scx .scx-section-desc {
+  margin: 0;
+  color: var(--scx-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.qbc-surface-card.scx .scx-section-aside {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qbc-surface-card.scx .scx-section-body {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Section tones */
+.qbc-surface-card.scx .scx-tone-brand { --scx-tone: #2f5d8f; --scx-tone-tint: #e6eef8; }
+.qbc-surface-card.scx .scx-tone-teal { --scx-tone: #0f766e; --scx-tone-tint: #e0f5f2; }
+.qbc-surface-card.scx .scx-tone-violet { --scx-tone: #7c3aed; --scx-tone-tint: #f1ebfe; }
+.qbc-surface-card.scx .scx-tone-amber { --scx-tone: #c2410c; --scx-tone-tint: #fff1e6; }
+.qbc-surface-card.scx .scx-tone-emerald { --scx-tone: #047857; --scx-tone-tint: #e5f7ef; }
+.qbc-surface-card.scx .scx-tone-slate { --scx-tone: #475569; --scx-tone-tint: #f1f5f9; }
+
+.qbc-surface-card.scx .scx-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--scx-tone, #2f5d8f) 18%, transparent);
+  border-radius: 999px;
+  background: var(--scx-tone-tint, var(--scx-brand-tint));
+  color: var(--scx-tone, var(--scx-brand));
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── Grids ──────────────────────────────────────────────────────────────── */
+.qbc-surface-card.scx .scx-grid {
+  display: grid;
+  gap: 14px var(--scx-gap);
+  min-width: 0;
+  align-items: start;
+}
+
+.qbc-surface-card.scx .scx-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qbc-surface-card.scx .scx-grid--3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.qbc-surface-card.scx .scx-grid--motor { grid-template-columns: minmax(0, 1.6fr) minmax(96px, 0.6fr) minmax(0, 1.2fr); }
+
+/* Scope → Style → Option flow with connectors */
+.qbc-surface-card.scx .scx-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 28px;
+  min-width: 0;
+  align-items: start;
+}
+
+.qbc-surface-card.scx .scx-flow > .qbc-field {
+  position: relative;
+}
+
+.qbc-surface-card.scx .scx-flow > .qbc-field:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: calc(26px + var(--scx-control-h) / 2 - 4px);
+  right: -18px;
+  width: 8px;
+  height: 8px;
+  border-top: 1.5px solid var(--scx-faint);
+  border-right: 1.5px solid var(--scx-faint);
+  transform: rotate(45deg);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* ── Fields ─────────────────────────────────────────────────────────────── */
+.qbc-surface-card.scx .qbc-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-content: start;
+}
+
+.qbc-surface-card.scx .qbc-field > div:first-child {
+  min-height: 18px;
+  margin-bottom: 0 !important;
+  gap: 8px;
+}
+
+.qbc-surface-card.scx .qbc-field-label {
+  color: var(--scx-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.qbc-surface-card.scx .qbc-field .select-menu-trigger,
+.qbc-surface-card.scx .qbc-input,
+.qbc-surface-card.scx .qbc-price-control {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--scx-control-h);
+  border: 1px solid var(--scx-border);
+  border-radius: var(--scx-radius);
+  background: var(--scx-surface);
+  color: var(--scx-ink);
+  font-size: 14px;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.qbc-surface-card.scx .qbc-field .select-menu-trigger {
+  height: var(--scx-control-h);
+  padding: 0 12px;
+}
+
+.qbc-surface-card.scx input.qbc-input {
+  height: var(--scx-control-h);
+  padding: 0 12px;
+}
+
+.qbc-surface-card.scx .qbc-field .select-menu-trigger:hover:not(:disabled),
+.qbc-surface-card.scx .qbc-input:hover:not(:disabled):not([readonly]),
+.qbc-surface-card.scx .qbc-price-control:hover {
+  border-color: var(--scx-border-strong);
+}
+
+.qbc-surface-card.scx .qbc-field .select-menu-trigger:focus-visible,
+.qbc-surface-card.scx .qbc-input:focus,
+.qbc-surface-card.scx .qbc-price-control:focus-within {
+  outline: none;
+  border-color: var(--scx-brand);
+  box-shadow: 0 0 0 3px rgba(47, 93, 143, 0.14);
+}
+
+.qbc-surface-card.scx .qbc-field .select-menu-trigger:disabled {
+  border-style: dashed;
+  background: var(--scx-soft);
+  color: var(--scx-faint);
+  cursor: not-allowed;
+}
+
+.qbc-surface-card.scx .qbc-price-control.bg-slate-50,
+.qbc-surface-card.scx .qbc-price-control.cursor-not-allowed {
+  background: var(--scx-soft);
+}
+
+.qbc-surface-card.scx .scx-textarea {
+  min-height: 92px;
+  padding: 11px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.qbc-surface-card.scx .scx-field-warning {
+  display: block;
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.qbc-surface-card.scx .scx-inline-empty {
+  display: flex;
+  align-items: center;
+  min-height: var(--scx-control-h);
+  padding: 0 12px;
+  border: 1px dashed var(--scx-border-strong);
+  border-radius: var(--scx-radius);
+  background: var(--scx-soft);
+  color: var(--scx-muted);
+  font-size: 12.5px;
+}
+
+.qbc-surface-card.scx .scx-notice {
+  margin: 0;
+}
+
+/* ── Selected product summary ───────────────────────────────────────────── */
+.qbc-surface-card.scx .scx-selected {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border: 1px solid #dbe6f2;
+  border-radius: 12px;
+  background: var(--scx-surface);
+}
+
+.qbc-surface-card.scx .scx-selected-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--scx-border);
+}
+
+.qbc-surface-card.scx .scx-selected-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 10px;
+  background: #e8f8f2;
+  color: #059669;
+}
+
+.qbc-surface-card.scx .scx-selected-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.qbc-surface-card.scx .scx-selected-label {
+  color: var(--scx-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.qbc-surface-card.scx .scx-selected-text strong {
+  overflow: hidden;
+  color: var(--scx-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qbc-surface-card.scx .scx-selected-rate {
+  color: var(--scx-brand);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.qbc-surface-card.scx .scx-selected-rate small {
+  color: var(--scx-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.qbc-surface-card.scx .scx-empty-hint {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed #c9d8e8;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--scx-muted);
+  font-size: 12.5px;
+}
+
+/* ── Sub-groups (motor) & accessories ───────────────────────────────────── */
+.qbc-surface-card.scx .scx-subgroup {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--scx-border);
+  border-left: 3px solid var(--scx-tone, var(--scx-brand));
+  border-radius: 12px;
+  background: var(--scx-soft);
+}
+
+.qbc-surface-card.scx .scx-subgroup-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--scx-text);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.qbc-surface-card.scx .scx-subgroup-icon {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--scx-tone-tint);
+  color: var(--scx-tone);
+}
+
+.qbc-surface-card.scx .scx-accessories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.qbc-surface-card.scx .scx-accessory {
+  display: grid;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--scx-border);
+  border-radius: 12px;
+  background: var(--scx-surface);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.qbc-surface-card.scx .scx-accessory.is-on {
+  border-color: color-mix(in srgb, var(--scx-tone) 35%, var(--scx-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--scx-tone) 8%, transparent);
+}
+
+.qbc-surface-card.scx .scx-accessory .qbc-option-tile {
+  min-height: 56px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.qbc-surface-card.scx .scx-accessory .qbc-option-tile:hover {
+  background: var(--scx-soft);
+}
+
+.qbc-surface-card.scx .scx-accessory-fields {
+  display: grid;
+  grid-template-columns: minmax(80px, 0.5fr) minmax(0, 1.5fr);
+  gap: 12px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--scx-border);
+  background: var(--scx-soft);
+}
+
+/* ── Breakdown ──────────────────────────────────────────────────────────── */
+.qbc-surface-card.scx .scx-breakdown {
+  display: grid;
+  margin: 0;
+  padding: 4px 14px;
+  border: 1px solid var(--scx-border);
+  border-radius: 12px;
+  background: var(--scx-soft);
+}
+
+.qbc-surface-card.scx .scx-breakdown > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--scx-border);
+  font-size: 13px;
+}
+
+.qbc-surface-card.scx .scx-breakdown > div:last-child {
+  border-bottom: 0;
+}
+
+.qbc-surface-card.scx .scx-breakdown dt {
+  color: var(--scx-text);
+}
+
+.qbc-surface-card.scx .scx-breakdown dt span {
+  color: var(--scx-faint);
+}
+
+.qbc-surface-card.scx .scx-breakdown dd {
+  margin: 0;
+  color: var(--scx-ink);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.qbc-surface-card.scx .scx-breakdown dd.is-muted {
+  color: var(--scx-faint);
+  font-weight: 500;
+}
+
+/* ── Add-ons ────────────────────────────────────────────────────────────── */
+.qbc-surface-card.scx .scx-addon-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.qbc-surface-card.scx .scx-addon {
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.qbc-surface-card.scx .scx-addon:hover {
+  border-color: var(--scx-border-strong);
+}
+
+.qbc-surface-card.scx .scx-addon.is-selected {
+  border-color: #f3c49c;
+  background: #fffaf5;
+}
+
+.qbc-surface-card.scx .scx-addon-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--scx-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.qbc-surface-card.scx .scx-addon-name > svg {
+  flex-shrink: 0;
+  color: var(--scx-tone);
+}
+
+.qbc-surface-card.scx .scx-addon-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qbc-surface-card.scx .scx-addon-unit {
+  color: var(--scx-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.qbc-surface-card.scx .scx-checkbox {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--scx-brand);
+  cursor: pointer;
+}
+
+/* ── Total ──────────────────────────────────────────────────────────────── */
+.qbc-surface-card.scx .scx-total {
+  margin-top: 4px;
+  border-radius: 14px;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .qbc-surface-card.scx .scx-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qbc-surface-card.scx .scx-flow > .qbc-field:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .qbc-surface-card.scx .scx-flow > .qbc-field::after {
+    display: none;
+  }
+
+  .qbc-surface-card.scx .scx-grid--motor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .qbc-surface-card.scx .scx-grid--motor > .qbc-field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .qbc-surface-card.scx .qbc-surface-header {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .qbc-surface-card.scx .qbc-sketch {
+    width: 44px;
+    height: 44px;
+  }
+
+  .qbc-surface-card.scx .scx-header-total {
+    display: none;
+  }
+
+  .qbc-surface-card.scx .qbc-surface-panel.is-expanded .qbc-surface-panel-inner.scx-body {
+    padding: 14px;
+  }
+
+  .qbc-surface-card.scx .scx-section {
+    padding: 18px 0;
+  }
+
+  .qbc-surface-card.scx .scx-section--primary {
+    padding: 14px;
+  }
+
+  .qbc-surface-card.scx .scx-section-head {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+
+  .qbc-surface-card.scx .scx-section-badge {
+    width: 30px;
+    height: 30px;
+  }
+
+  .qbc-surface-card.scx .scx-section-aside {
+    grid-column: 2;
+  }
+
+  .qbc-surface-card.scx .scx-flow,
+  .qbc-surface-card.scx .scx-grid--2,
+  .qbc-surface-card.scx .scx-grid--motor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qbc-surface-card.scx .scx-selected {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .qbc-surface-card.scx .scx-selected-rate {
+    grid-column: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qbc-surface-card.scx *,
+  .qbc-surface-card.scx *::after {
+    transition: none !important;
+  }
+}

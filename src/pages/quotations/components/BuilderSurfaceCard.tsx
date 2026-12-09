@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Banknote,
+  CheckCircle2,
   ChevronDown,
   Layers3,
   Mic,
   PanelTop,
   PlusSquare,
   Receipt,
-  SlidersHorizontal,
+  Scissors,
+  Settings2,
+  StickyNote,
   Tag,
   Trash2,
   Lock,
   AlertTriangle,
+  Zap,
 } from 'lucide-react';
 import { SelectMenu, type SelectOption } from '../../../components/ui/SelectMenu';
 import type {
@@ -33,6 +37,7 @@ import {
   resolvedChargeIds,
   selectedChargeIds,
 } from '../../../lib/quotationPricing';
+import './BuilderSurfaceCard.css';
 
 export interface BuilderSurface {
   tempId: string;
@@ -187,6 +192,40 @@ function OptionTile({
       <span className="qbc-option-label">{label}</span>
       <span className="qbc-switch" aria-hidden="true"><span /></span>
     </label>
+  );
+}
+
+function SurfaceSection({
+  id,
+  icon: Icon,
+  tone,
+  title,
+  description,
+  aside,
+  className = '',
+  children,
+}: {
+  id: string;
+  icon: typeof Mic;
+  tone: 'brand' | 'teal' | 'violet' | 'amber' | 'emerald' | 'slate';
+  title: string;
+  description?: string;
+  aside?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`scx-section scx-tone-${tone}${className ? ` ${className}` : ''}`} role="group" aria-labelledby={id}>
+      <header className="scx-section-head">
+        <span className="scx-section-badge" aria-hidden="true"><Icon size={16} /></span>
+        <div className="scx-section-titles">
+          <h4 id={id} className="scx-section-title">{title}</h4>
+          {description && <p className="scx-section-desc">{description}</p>}
+        </div>
+        {aside && <div className="scx-section-aside">{aside}</div>}
+      </header>
+      <div className="scx-section-body">{children}</div>
+    </section>
   );
 }
 
@@ -354,10 +393,14 @@ export default function BuilderSurfaceCard({
     value: String(item.id),
     label: item.name,
   }));
+  const showItemImages = features?.images === true;
   const itemOptions: SelectOption[] = filteredItems.map((item) => ({
     value: String(item.id),
     label: item.name,
     suffix: item.price_per_unit == null ? undefined : String(item.price_per_unit),
+    ...(showItemImages && (item as { image?: string | null }).image
+      ? { icon: <img src={(item as { image?: string | null }).image as string} alt="" className="qbc-option-thumb" /> }
+      : {}),
   }));
 
   // Scope of work feature allowances
@@ -383,7 +426,7 @@ export default function BuilderSurfaceCard({
   const motorOptions: SelectOption[] = motors.map((item) => ({
     value: String(item.id),
     label: item.name,
-    suffix: item.price_per_m2 == null ? undefined : `AED ${item.price_per_m2} / m²`,
+    suffix: item.price_per_m2 == null ? undefined : `AED ${item.price_per_m2} ${item.pricing_unit === 'flat' ? 'flat' : '/ m²'}`,
   }));
 
   // Opening Direction Options
@@ -455,8 +498,20 @@ export default function BuilderSurfaceCard({
     });
   };
 
+  const selectedItemImage = showItemImages
+    ? (selectedItem as { image?: string | null } | undefined)?.image ?? null
+    : null;
+  const showAlexaTile = allowMotor && allowCharges && isMotorized && charges.some((charge) => charge.kind === 'alexa');
+  const showAlexaFields = allowCharges && surface.spec.smart_integration;
+  const showPelmetTile = allowPelmet && charges.some((charge) => charge.kind === 'pelmet');
+  const showPelmetFields = allowPelmet && surface.spec.pelmet_enabled;
+  const showMotorFields = allowMotor && surface.spec.motor_control_type === 'motorized';
+  const showOperation = allowMotor || allowCharges || allowPelmet || allowDraw;
+  const selectedAddonCount = extraCharges.filter((charge) => selectedIds.includes(charge.id)).length;
+  const hasControlRow = allowMotor || allowCharges || allowDraw;
+
   return (
-    <article className="qbc-surface-card">
+    <article className="qbc-surface-card scx">
       <header className="qbc-surface-header">
         <SurfaceSketch surface={surface} />
         <div className="qbc-surface-title-block">
@@ -466,6 +521,7 @@ export default function BuilderSurfaceCard({
               {surface.width_cm} × {surface.height_cm} cm
             </span>
             <span className="qbc-area-chip">{areaM2} m<sup>2</sup></span>
+            {workTypeName && <span className="scx-scope-chip">{workTypeName}</span>}
           </div>
           {!isExpanded && (
             <div className="qbc-collapsed-summary">
@@ -474,6 +530,12 @@ export default function BuilderSurfaceCard({
           )}
         </div>
         <div className="qbc-surface-actions">
+          {!isExpanded && showTotal && (
+            <div className="scx-header-total">
+              <span>Line total</span>
+              <strong>AED {totalDisplay}</strong>
+            </div>
+          )}
           <button
             type="button"
             className="qbc-delete-button qbc-delete-button--surface"
@@ -490,16 +552,11 @@ export default function BuilderSurfaceCard({
             aria-expanded={isExpanded}
             aria-controls={`surface-panel-${safeId}`}
             aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${surfaceLabel}`}
+            title={isExpanded ? 'Collapse' : 'Expand'}
           >
             <ChevronDown size={18} aria-hidden="true" />
           </button>
         </div>
-        {!isExpanded && showTotal && (
-          <div className="qbc-collapsed-total">
-            <span>Line total</span>
-            <strong>AED {Number(calculateTotal(surface.spec, surface.width_cm, surface.height_cm)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-          </div>
-        )}
       </header>
 
       <div
@@ -508,22 +565,22 @@ export default function BuilderSurfaceCard({
         aria-hidden={!isExpanded}
         inert={!isExpanded}
       >
-        <div className="qbc-surface-panel-inner">
-          <section className="qbc-section" aria-label="Scope of Work">
-            <Field id={`work-type-${safeId}`} label="Scope of Work" error={fieldErrors.work_type}>
-              <SelectMenu id={`work-type-${safeId}`} value={workTypeId ? String(workTypeId) : ''}
-                options={workTypes.map((scope) => ({ value: String(scope.id), label: scope.name }))}
-                onChange={(value) => onWorkTypeChange?.(Number(value))} ariaLabel="Scope of Work" placeholder="Select scope of work" />
-            </Field>
-          </section>
-          <div hidden={!workTypeId}>
-          {/* Section: Product */}
-          <section className="qbc-section" role="group" aria-labelledby={`product-heading-${safeId}`}>
-            <h3 className="qbc-section-heading qbc-section-heading--product" id={`product-heading-${safeId}`}>
-              <span className="qbc-section-icon"><Layers3 size={14} aria-hidden="true" /></span>
-              <span>Product</span>
-            </h3>
-            <div className="qbc-product-grid">
+        <div className="qbc-surface-panel-inner scx-body">
+          {/* ── 1. Product selection: Scope of Work → Style → Option ── */}
+          <SurfaceSection
+            id={`product-heading-${safeId}`}
+            icon={Layers3}
+            tone="brand"
+            title="Product Selection"
+            description="Choose the scope of work first, then a style and an option from the catalog."
+            className="scx-section--primary"
+          >
+            <div className="scx-flow">
+              <Field id={`work-type-${safeId}`} label="Scope of Work" error={fieldErrors.work_type}>
+                <SelectMenu id={`work-type-${safeId}`} value={workTypeId ? String(workTypeId) : ''}
+                  options={workTypes.map((scope) => ({ value: String(scope.id), label: scope.name }))}
+                  onChange={(value) => onWorkTypeChange?.(Number(value))} ariaLabel="Scope of Work" placeholder="Select scope of work" />
+              </Field>
               <Field id={`model-${safeId}`} label="Style" error={fieldErrors.model}>
                 <SelectMenu
                   id={`model-${safeId}`}
@@ -540,14 +597,13 @@ export default function BuilderSurfaceCard({
                     });
                   }}
                   ariaLabel="Style"
+                  disabled={!workTypeId}
                   showPlaceholderOnEmpty
-                  placeholder={modelOptions.length ? 'Select style' : 'No styles available'}
+                  placeholder={!workTypeId ? 'Select scope first' : modelOptions.length ? 'Select style' : 'No styles available'}
                   emptyMessage="No styles available under this scope of work"
                 />
                 {workTypeId && modelOptions.length === 0 && (
-                  <span className="text-xs text-amber-600 font-medium mt-1 block">
-                    No styles available under this scope of work
-                  </span>
+                  <span className="scx-field-warning">No styles available under this scope of work</span>
                 )}
               </Field>
               <Field id={`item-${safeId}`} label="Option" error={fieldErrors.catalog_item}>
@@ -563,9 +619,10 @@ export default function BuilderSurfaceCard({
                     });
                   }}
                   ariaLabel="Option"
+                  disabled={!workTypeId}
                   showOptionSuffix
                   showPlaceholderOnEmpty
-                  placeholder={itemOptions.length ? 'Select option' : 'No options available'}
+                  placeholder={!workTypeId ? 'Select scope first' : itemOptions.length ? 'Select option' : 'No options available'}
                   emptyMessage={
                     modelOptions.length === 0
                       ? 'No styles or options available under this scope of work'
@@ -573,7 +630,7 @@ export default function BuilderSurfaceCard({
                   }
                 />
                 {workTypeId && itemOptions.length === 0 && (
-                  <span className="text-xs text-amber-600 font-medium mt-1 block">
+                  <span className="scx-field-warning">
                     {modelOptions.length === 0
                       ? 'No options available under this scope of work'
                       : 'No options available under this style'}
@@ -582,406 +639,453 @@ export default function BuilderSurfaceCard({
               </Field>
             </div>
 
-            {/* Fabric pricing from catalog, optional custom code, special requirements */}
-            <div className="qbc-product-grid mt-3">
-              <PriceField id={`catalog-unit-price-${safeId}`} label={`Unit Rate (${unitLabel})`} hint={isB2B ? 'B2B quotation rate' : 'From catalog'} value={rateValue('fabric', baseFabricRate)} readOnly={!isB2B} onChange={(value) => updateRate('fabric', value)} error={fieldErrors.price_overrides || fieldErrors.unit_price_per_m2} />
-              <Field id={`fabric-total-${safeId}`} label="Fabric Total" hint={fabricFormula}>
-                <div className="qbc-price-control bg-slate-50 border-slate-200">
-                  <span className="qbc-currency" aria-hidden="true">AED</span>
-                  <input
-                    id={`fabric-total-${safeId}`}
-                    type="text"
-                    readOnly
-                    value={fabricTotal.toFixed(2)}
-                    className="qbc-price-input bg-transparent font-semibold text-slate-600"
-                  />
+            {workTypeId && selectedItem ? (
+              <div className="scx-selected">
+                {selectedItemImage ? (
+                  <img src={selectedItemImage} alt={selectedItem.name} className="scx-selected-thumb" loading="lazy" />
+                ) : (
+                  <span className="scx-selected-icon" aria-hidden="true"><CheckCircle2 size={18} /></span>
+                )}
+                <div className="scx-selected-text">
+                  <span className="scx-selected-label">Selected product</span>
+                  <strong>{[workTypeName, selectedModel?.name, selectedItem.name].filter(Boolean).join(' · ')}</strong>
                 </div>
-              </Field>
-            </div>
-            <SurfaceFabricsEditor fabrics={fabricRows(surface.spec.fabrics, surface.spec.fabric_code)}
-              onUpdate={onUpdateFabrics} onPhotoUploaded={onPhotoUploaded} onPendingChange={onPhotoPendingChange}
-              error={fieldErrors.fabrics || fieldErrors.fabric_code} />
-            <div className="mt-3">
+                <span className="scx-selected-rate">
+                  AED {catalogUnitPrice.toFixed(2)} <small>{unitLabel}</small>
+                </span>
+              </div>
+            ) : !workTypeId ? (
+              <p className="scx-empty-hint">Select a scope of work to unlock materials, operation and pricing for this surface.</p>
+            ) : null}
+          </SurfaceSection>
+
+          <div hidden={!workTypeId} className="scx-stack">
+            {/* ── 2. Materials & fabric ── */}
+            <SurfaceSection
+              id={`materials-heading-${safeId}`}
+              icon={Scissors}
+              tone="teal"
+              title="Materials & Fabric"
+              description="Catalog rate for the selected option and the fabrics used on this surface."
+              aside={<span className="scx-chip">AED {fabricTotal.toFixed(2)}</span>}
+            >
+              <div className="scx-grid scx-grid--2">
+                <PriceField id={`catalog-unit-price-${safeId}`} label={`Unit Rate (${unitLabel})`} hint={isB2B ? 'B2B quotation rate' : 'From catalog'} value={rateValue('fabric', baseFabricRate)} readOnly={!isB2B} onChange={(value) => updateRate('fabric', value)} error={fieldErrors.price_overrides || fieldErrors.unit_price_per_m2} />
+                <Field id={`fabric-total-${safeId}`} label="Fabric Total" hint={fabricFormula}>
+                  <div className="qbc-price-control bg-slate-50 border-slate-200">
+                    <span className="qbc-currency" aria-hidden="true">AED</span>
+                    <input
+                      id={`fabric-total-${safeId}`}
+                      type="text"
+                      readOnly
+                      value={fabricTotal.toFixed(2)}
+                      className="qbc-price-input bg-transparent font-semibold text-slate-600"
+                    />
+                  </div>
+                </Field>
+              </div>
+              <SurfaceFabricsEditor fabrics={fabricRows(surface.spec.fabrics, surface.spec.fabric_code)}
+                onUpdate={onUpdateFabrics} onPhotoUploaded={onPhotoUploaded} onPendingChange={onPhotoPendingChange}
+                error={fieldErrors.fabrics || fieldErrors.fabric_code} />
+            </SurfaceSection>
+
+            {/* ── 3. Operation & fittings ── */}
+            {showOperation && (
+              <SurfaceSection
+                id={`control-heading-${safeId}`}
+                icon={Settings2}
+                tone="violet"
+                title="Operation & Fittings"
+                description="How the surface is operated and opened, plus any fitted accessories."
+                aside={allowMotor ? <span className="scx-chip">{isMotorized ? 'Motorized' : 'Manual'}</span> : undefined}
+              >
+                {/* Incompatible existing values */}
+                {surface.spec.motor_control_type === 'motorized' && !allowMotor && (
+                  <div className="catalog-notice--amber scx-notice">
+                    <AlertTriangle size={15} />
+                    <span>Motorized control is selected, but Motors are disabled for {workTypeName || 'this scope of work'}.</span>
+                  </div>
+                )}
+                {surface.spec.smart_integration && !allowCharges && (
+                  <div className="catalog-notice--amber scx-notice">
+                    <AlertTriangle size={15} />
+                    <span>Smart Integration (Alexa) is selected, but Control &amp; Charges are disabled for {workTypeName || 'this scope of work'}.</span>
+                  </div>
+                )}
+                {surface.spec.pelmet_enabled && !allowPelmet && (
+                  <div className="catalog-notice--amber scx-notice">
+                    <AlertTriangle size={15} />
+                    <span>Pelmet is enabled, but Pelmet feature is disabled for {workTypeName || 'this scope of work'}.</span>
+                  </div>
+                )}
+                {surface.opening_direction && surface.opening_direction !== 'one_way' && !allowDraw && (
+                  <div className="catalog-notice--amber scx-notice">
+                    <AlertTriangle size={15} />
+                    <span>Opening direction is set to {surface.opening_direction}, but Opening Direction is disabled for {workTypeName || 'this scope of work'}.</span>
+                  </div>
+                )}
+
+                {hasControlRow && (
+                  <div className="scx-grid scx-grid--3">
+                    {allowMotor && <Field id={`control-${safeId}`} label="Control" error={fieldErrors.motor_control_type}>
+                      <SelectMenu
+                        id={`control-${safeId}`}
+                        value={surface.spec.motor_control_type}
+                        options={controlOptions}
+                        onChange={(value) => {
+                          const next = value as 'manual' | 'motorized';
+                          const nextControl = charges.find((charge) => charge.kind === next);
+                          const withoutControls = selectedChargeIds(surface.spec).filter((id) => {
+                            const kind = charges.find((charge) => charge.id === id)?.kind;
+                            return kind !== 'manual' && kind !== 'motorized';
+                          });
+                          // Alexa / smart integration only applies to motorized control
+                          onUpdateSpec(
+                            next === 'manual'
+                              ? {
+                                motor_control_type: next,
+                                motor_type: null,
+                                motor_price_per_unit: 0,
+                                smart_integration: false,
+                                alexa_quantity: 0,
+                                selected_charge_ids: [
+                                  ...withoutControls.filter((id) => charges.find((charge) => charge.id === id)?.kind !== 'alexa'),
+                                  ...(nextControl ? [nextControl.id] : []),
+                                ],
+                              }
+                              : {
+                                motor_control_type: next,
+                                selected_charge_ids: [
+                                  ...withoutControls,
+                                  ...(nextControl ? [nextControl.id] : []),
+                                ],
+                              }
+                          );
+                        }}
+                        ariaLabel="Control"
+                      />
+                    </Field>}
+
+                    {allowCharges && <Field id={`control-charge-${safeId}`} label="Control Charge">
+                      <SelectMenu
+                        id={`control-charge-${safeId}`}
+                        value={controlCharge ? String(controlCharge.id) : ''}
+                        options={[
+                          { value: '', label: 'No catalog charge' },
+                          ...chargeOptions(isMotorized ? 'motorized' : 'manual'),
+                        ]}
+                        onChange={(value) => setSingleCharge(
+                          isMotorized ? 'motorized' : 'manual',
+                          value ? Number(value) : null,
+                        )}
+                        ariaLabel="Control Charge"
+                        showOptionSuffix
+                      />
+                    </Field>}
+
+                    {allowDraw && <Field id={`draw-${safeId}`} label="Opening Direction" error={fieldErrors.opening_direction}>
+                      <SelectMenu
+                        id={`draw-${safeId}`}
+                        value={surface.opening_direction || 'one_way'}
+                        options={drawOptions}
+                        onChange={(val) => onUpdateSurface?.({ opening_direction: val })}
+                        ariaLabel="Opening Direction"
+                      />
+                    </Field>}
+                  </div>
+                )}
+
+                {/* Motor details (only when motorized) */}
+                {showMotorFields && (
+                  <div className="scx-subgroup">
+                    <div className="scx-subgroup-head">
+                      <span className="scx-subgroup-icon" aria-hidden="true"><Zap size={13} /></span>
+                      <span>Motor</span>
+                    </div>
+                    <div className="scx-grid scx-grid--motor">
+                      <Field id={`motor-${safeId}`} label="Motor Type" error={fieldErrors.motor_type}>
+                        {allowMotor && motors.length === 0 ? (
+                          <div className="scx-inline-empty">
+                            No motors selected for this scope of work yet.
+                          </div>
+                        ) : (
+                          <SelectMenu
+                            id={`motor-${safeId}`}
+                            value={surface.spec.motor_type == null ? '' : String(surface.spec.motor_type)}
+                            options={[{ value: '', label: 'Select Motor' }, ...motorOptions]}
+                            onChange={(value) => {
+                              const motorId = value ? Number(value) : null;
+                              const chosenMotor = motorId ? motors.find((m) => m.id === motorId) : null;
+                              onUpdateSpec({
+                                motor_type: motorId,
+                                motor_price_per_unit: chosenMotor?.price_per_m2 ?? '0',
+                                ...(chosenMotor ? { motor_pricing_unit: chosenMotor.pricing_unit === 'flat' ? 'unit' as const : 'm2' as const } : {}),
+                              });
+                            }}
+                            ariaLabel="Motor Type"
+                            showOptionSuffix
+                            disabled={motors.length === 0}
+                            placeholder={motors.length ? 'Select motor' : 'No motors available'}
+                          />
+                        )}
+                      </Field>
+                      <Field id={`motor-quantity-${safeId}`} label="Motor Qty" error={fieldErrors.motor_quantity}>
+                        <input id={`motor-quantity-${safeId}`} type="number" min="1" max="9999" step="1" value={surface.spec.motor_quantity ?? 1} onChange={(event) => onUpdateSpec({ motor_quantity: Number(event.target.value) })} className="qbc-input" />
+                      </Field>
+                      <Field id={`motor-basis-${safeId}`} label="Motor Price Basis" error={fieldErrors.motor_pricing_unit}>
+                        <SelectMenu id={`motor-basis-${safeId}`} value={surface.spec.motor_pricing_unit ?? 'm2'} options={[{ value: 'm2', label: 'Per m² × quantity' }, { value: 'unit', label: 'Flat per motor × quantity' }]} onChange={(value) => onUpdateSpec({ motor_pricing_unit: value as 'm2' | 'unit' })} ariaLabel="Motor Price Basis" />
+                      </Field>
+                    </div>
+                  </div>
+                )}
+
+                {/* Accessories: each toggle sits directly above its own settings */}
+                {(showAlexaTile || showAlexaFields || showPelmetTile || showPelmetFields) && (
+                  <div className="scx-accessories">
+                    {(showAlexaTile || showAlexaFields) && (
+                      <div className={`scx-accessory${surface.spec.smart_integration ? ' is-on' : ''}`}>
+                        {showAlexaTile && (
+                          <OptionTile
+                            id={`alexa-${safeId}`}
+                            checked={surface.spec.smart_integration}
+                            disabled={!allowCharges}
+                            tooltip={!allowCharges ? `Control & Charges aren't enabled for ${workTypeName || 'this scope of work'}` : undefined}
+                            onChange={(checked) =>
+                              onUpdateSpec(
+                                checked
+                                  ? {
+                                    smart_integration: true,
+                                    alexa_quantity: Math.max(1, Number(surface.spec.alexa_quantity) || 1),
+                                    alexa_unit_price: alexaCharge?.price ?? charges.find((charge) => charge.kind === 'alexa')?.price ?? '0',
+                                    selected_charge_ids: replaceChargeKind(
+                                      surface.spec,
+                                      charges,
+                                      'alexa',
+                                      alexaCharge?.id ?? charges.find((charge) => charge.kind === 'alexa')?.id ?? null,
+                                    ),
+                                  }
+                                  : {
+                                    smart_integration: false,
+                                    alexa_quantity: 0,
+                                    selected_charge_ids: replaceChargeKind(surface.spec, charges, 'alexa', null),
+                                  }
+                              )
+                            }
+                            label="Smart Integration (Alexa)"
+                            icon={Mic}
+                          />
+                        )}
+                        {showAlexaFields && (
+                          <div className="scx-accessory-fields">
+                            <Field id={`alexa-quantity-${safeId}`} label="Qty" error={fieldErrors.alexa_quantity}>
+                              <input
+                                id={`alexa-quantity-${safeId}`}
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={surface.spec.alexa_quantity}
+                                onChange={(event) => onUpdateSpec({ alexa_quantity: Number(event.target.value) })}
+                                className="qbc-input"
+                              />
+                            </Field>
+                            <Field id={`alexa-price-${safeId}`} label="Alexa Option" error={fieldErrors.alexa_unit_price}>
+                              <SelectMenu
+                                id={`alexa-price-${safeId}`}
+                                value={alexaCharge ? String(alexaCharge.id) : ''}
+                                options={chargeOptions('alexa')}
+                                onChange={(value) => setSingleCharge('alexa', Number(value))}
+                                ariaLabel="Alexa Option"
+                                showOptionSuffix
+                              />
+                            </Field>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {(showPelmetTile || showPelmetFields) && (
+                      <div className={`scx-accessory${surface.spec.pelmet_enabled ? ' is-on' : ''}`}>
+                        {showPelmetTile && <OptionTile
+                          id={`pelmet-${safeId}`}
+                          checked={surface.spec.pelmet_enabled}
+                          disabled={!allowPelmet}
+                          tooltip={!allowPelmet ? `Pelmet isn't enabled for ${workTypeName || 'this scope of work'}` : undefined}
+                          onChange={(checked) => {
+                            const fallback = pelmetCharge ?? charges.find((charge) => charge.kind === 'pelmet');
+                            onUpdateSpec({
+                              pelmet_enabled: checked,
+                              pelmet_width_cm: checked && !Number(surface.spec.pelmet_width_cm)
+                                ? surface.width_cm
+                                : surface.spec.pelmet_width_cm,
+                              pelmet_price_per_metre: checked ? fallback?.price ?? 0 : 0,
+                              selected_charge_ids: replaceChargeKind(
+                                surface.spec,
+                                charges,
+                                'pelmet',
+                                checked ? fallback?.id ?? null : null,
+                              ),
+                            });
+                          }}
+                          label="Add Pelmet"
+                          icon={PanelTop}
+                        />}
+                        {showPelmetFields && (
+                          <div className="scx-accessory-fields">
+                            <Field id={`pelmet-width-${safeId}`} label="Width (cm)" error={fieldErrors.pelmet_width_cm}>
+                              <input
+                                id={`pelmet-width-${safeId}`}
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={surface.spec.pelmet_width_cm}
+                                onChange={(event) => onUpdateSpec({ pelmet_width_cm: event.target.value })}
+                                className="qbc-input"
+                              />
+                            </Field>
+                            <Field id={`pelmet-price-${safeId}`} label="Pelmet Option" error={fieldErrors.pelmet_price_per_metre}>
+                              <SelectMenu
+                                id={`pelmet-price-${safeId}`}
+                                value={pelmetCharge ? String(pelmetCharge.id) : ''}
+                                options={chargeOptions('pelmet')}
+                                onChange={(value) => setSingleCharge('pelmet', Number(value))}
+                                ariaLabel="Pelmet Option"
+                                showOptionSuffix
+                              />
+                            </Field>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Catalog-driven charge breakdown */}
+                <dl className="scx-breakdown" aria-label="Control and charge breakdown">
+                  <div>
+                    <dt>
+                      {isMotorized ? 'Motorized control charge' : 'Manual control charge'}
+                      {controlCharge && <span> (AED {pricingRate(surface.spec, `charge:${controlCharge.id}`, controlCharge.price, isB2B).toFixed(2)} {chargeUnitText(controlCharge)})</span>}
+                    </dt>
+                    <dd className={controlCharge ? '' : 'is-muted'}>{controlCharge ? `AED ${money(controlChargeTotal)}` : 'Not set in catalog'}</dd>
+                  </div>
+                  {isMotorized && (
+                    <div>
+                      <dt>Motor{selectedMotor ? ` (${selectedMotor.name})` : ''}</dt>
+                      <dd>AED {money(motorUnitTotal)}</dd>
+                    </div>
+                  )}
+                  {isMotorized && surface.spec.smart_integration && (
+                    <div>
+                      <dt>Alexa ({surface.spec.alexa_quantity} × AED {Number(surface.spec.alexa_unit_price || 0).toFixed(2)})</dt>
+                      <dd>AED {money(alexaTotal)}</dd>
+                    </div>
+                  )}
+                  {allowPelmet && surface.spec.pelmet_enabled && (
+                    <div>
+                      <dt>
+                        Pelmet charge
+                        {pelmetCharge && <span> (AED {pricingRate(surface.spec, `charge:${pelmetCharge.id}`, pelmetCharge.price, isB2B).toFixed(2)} per m)</span>}
+                      </dt>
+                      <dd>AED {money(pelmetTotal)}</dd>
+                    </div>
+                  )}
+                </dl>
+              </SurfaceSection>
+            )}
+
+            {/* ── 4. Add-ons ── */}
+            {allowCharges && extraCharges.length > 0 && (
+              <SurfaceSection
+                id={`addon-heading-${safeId}`}
+                icon={PlusSquare}
+                tone="amber"
+                title="Add-ons"
+                description="Optional extra charges from the catalog for this surface."
+                aside={selectedAddonCount > 0 ? <span className="scx-chip">{selectedAddonCount} selected</span> : undefined}
+              >
+                <div className="scx-addon-list">
+                  {extraCharges.map((charge) => {
+                    const checked = selectedIds.includes(charge.id);
+                    const line = pricing.lines.find((item) => item.id === charge.id);
+                    return (
+                      <div key={charge.id} className={`qbc-addon-item scx-addon${checked ? ' is-selected' : ''}`}>
+                        <label>
+                          <span className="scx-addon-name">
+                            <input type="checkbox" checked={checked} onChange={(event) => {
+                              const ids = selectedChargeIds(surface.spec);
+                              onUpdateSpec({ selected_charge_ids: event.target.checked ? Array.from(new Set([...ids, charge.id])) : ids.filter((id) => id !== charge.id), charge_lines: event.target.checked ? surface.spec.charge_lines : (surface.spec.charge_lines || []).filter((item) => item.id !== charge.id), addon_amount: 0, addon_label: '' });
+                            }} className="scx-checkbox" />
+                            <Tag size={15} aria-hidden="true" />
+                            <span>{charge.name}</span>
+                          </span>
+                          <span className="scx-addon-unit">AED {Number(charge.price).toFixed(2)} · {chargeUnitText(charge)}</span>
+                        </label>
+                        {checked && <>
+                          <div className="qbc-addon-controls">
+                            <Field id={`addon-qty-${safeId}-${charge.id}`} label="Qty" error={fieldErrors.charge_lines}>
+                              <input id={`addon-qty-${safeId}-${charge.id}`} type="number" min="1" max="9999" step="1" value={chargeQuantity(surface.spec, charge.id)} onChange={(event) => updateQuantity(charge.id, Number(event.target.value))} className="qbc-input" />
+                            </Field>
+                            <PriceField id={`addon-rate-${safeId}-${charge.id}`} label="Unit Rate" hint={chargeUnitText(charge)} value={rateValue(`charge:${charge.id}`, charge.price)} readOnly={!isB2B} onChange={(value) => updateRate(`charge:${charge.id}`, value)} error={fieldErrors.price_overrides} />
+                          </div>
+                          <div className="qbc-addon-amount"><span>{Number(line?.billable_quantity ?? 0).toFixed(2)} {charge.unit === 'flat' ? 'units' : charge.unit === 'm2' ? 'm²' : 'm'}</span><strong>AED {Number(line?.total ?? 0).toFixed(2)}</strong></div>
+                        </>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </SurfaceSection>
+            )}
+
+            {/* ── 5. Pricing ── */}
+            <SurfaceSection
+              id={`pricing-heading-${safeId}`}
+              icon={Banknote}
+              tone="emerald"
+              title="Pricing"
+              description={isB2B ? 'Edit rates for this quotation. Catalog prices stay the same.' : 'Rates are taken from the catalog automatically.'}
+              aside={isB2B ? <span className="scx-chip scx-chip--b2b">B2B rates</span> : undefined}
+            >
+              <div className="scx-grid scx-grid--2">
+                <PriceField id={`surface-price-${safeId}`} label="Fabric Amount" value={fabricTotal.toFixed(2)} readOnly />
+                {isMotorized && <PriceField id={`motor-price-${safeId}`} label={`Motor Rate (${surface.spec.motor_pricing_unit === 'unit' ? 'flat per motor' : 'per m²'})`} value={rateValue('motor', selectedMotor?.price_per_m2 ?? surface.spec.motor_price_per_unit)} readOnly={!isB2B} onChange={(value) => updateRate('motor', value)} error={fieldErrors.price_overrides || fieldErrors.motor_price_per_unit} />}
+                {isB2B && pricing.lines.filter((line) => line.kind !== 'other').map((line) => (
+                  <PriceField key={line.id} id={`charge-rate-${safeId}-${line.id}`} label={`${line.name} Rate`} value={rateValue(`charge:${line.id}`, charges.find((charge) => charge.id === line.id)?.price ?? line.price ?? 0)} onChange={(value) => updateRate(`charge:${line.id}`, value)} error={fieldErrors.price_overrides} />
+                ))}
+                {isB2B && surface.spec.smart_integration && !alexaCharge && <PriceField id={`legacy-alexa-${safeId}`} label="Alexa Unit Rate" value={rateValue('alexa', surface.spec.alexa_unit_price)} onChange={(value) => updateRate('alexa', value)} />}
+                {isB2B && surface.spec.pelmet_enabled && !pelmetCharge && <PriceField id={`legacy-pelmet-${safeId}`} label="Pelmet Rate (per m)" value={rateValue('pelmet', surface.spec.pelmet_price_per_metre)} onChange={(value) => updateRate('pelmet', value)} />}
+              </div>
+              {isB2B && Object.keys(surface.spec.price_overrides || {}).length > 0 && <button type="button" className="qbc-rate-reset" onClick={() => onUpdateSpec({ price_overrides: {} })}>Reset to catalog rates</button>}
+            </SurfaceSection>
+
+            {/* ── 6. Notes ── */}
+            <SurfaceSection
+              id={`notes-heading-${safeId}`}
+              icon={StickyNote}
+              tone="slate"
+              title="Additional Details"
+              description="Anything the installation or production team should know."
+            >
               <Field id={`special-requirements-${safeId}`} label="Special Requirements" hint="Optional">
                 <textarea
                   id={`special-requirements-${safeId}`}
                   rows={3}
                   value={surface.special_requirements || ''}
                   onChange={(event) => onUpdateSurface?.({ special_requirements: event.target.value })}
-                  placeholder="e.g. Needs blackout lining..."
-                  className="qbc-input"
-                  style={{ resize: 'vertical' }}
+                  placeholder="e.g. Needs blackout lining, ceiling-mounted track…"
+                  className="qbc-input scx-textarea"
                 />
               </Field>
-            </div>
-          </section>
+            </SurfaceSection>
 
-          {/* Section: Control & Options */}
-          {(allowMotor || allowCharges || allowPelmet || allowDraw) && <section className="qbc-section" role="group" aria-labelledby={`control-heading-${safeId}`}>
-            <h3 className="qbc-section-heading qbc-section-heading--control" id={`control-heading-${safeId}`}>
-              <span className="qbc-section-icon"><SlidersHorizontal size={14} aria-hidden="true" /></span>
-              <span>Control and options</span>
-            </h3>
-
-            {/* Incompatible Existing Values Amber Warnings */}
-            {surface.spec.motor_control_type === 'motorized' && !allowMotor && (
-              <div className="catalog-notice--amber mb-3">
-                <AlertTriangle size={15} />
-                <span>Motorized control is selected, but Motors are disabled for {workTypeName || 'this scope of work'}.</span>
-              </div>
-            )}
-            {surface.spec.smart_integration && !allowCharges && (
-              <div className="catalog-notice--amber mb-3">
-                <AlertTriangle size={15} />
-                <span>Smart Integration (Alexa) is selected, but Control &amp; Charges are disabled for {workTypeName || 'this scope of work'}.</span>
-              </div>
-            )}
-            {surface.spec.pelmet_enabled && !allowPelmet && (
-              <div className="catalog-notice--amber mb-3">
-                <AlertTriangle size={15} />
-                <span>Pelmet is enabled, but Pelmet feature is disabled for {workTypeName || 'this scope of work'}.</span>
-              </div>
-            )}
-            {surface.opening_direction && surface.opening_direction !== 'one_way' && !allowDraw && (
-              <div className="catalog-notice--amber mb-3">
-                <AlertTriangle size={15} />
-                <span>Opening direction is set to {surface.opening_direction}, but Opening Direction is disabled for {workTypeName || 'this scope of work'}.</span>
-              </div>
-            )}
-
-            <div className="qbc-control-grid">
-              {allowMotor && <Field id={`control-${safeId}`} label="Control" error={fieldErrors.motor_control_type}>
-                <SelectMenu
-                  id={`control-${safeId}`}
-                  value={surface.spec.motor_control_type}
-                  options={controlOptions}
-                  onChange={(value) => {
-                    const next = value as 'manual' | 'motorized';
-                    const nextControl = charges.find((charge) => charge.kind === next);
-                    const withoutControls = selectedChargeIds(surface.spec).filter((id) => {
-                      const kind = charges.find((charge) => charge.id === id)?.kind;
-                      return kind !== 'manual' && kind !== 'motorized';
-                    });
-                    // Alexa / smart integration only applies to motorized control
-                    onUpdateSpec(
-                      next === 'manual'
-                        ? {
-                          motor_control_type: next,
-                          motor_type: null,
-                          motor_price_per_unit: 0,
-                          smart_integration: false,
-                          alexa_quantity: 0,
-                          selected_charge_ids: [
-                            ...withoutControls.filter((id) => charges.find((charge) => charge.id === id)?.kind !== 'alexa'),
-                            ...(nextControl ? [nextControl.id] : []),
-                          ],
-                        }
-                        : {
-                          motor_control_type: next,
-                          selected_charge_ids: [
-                            ...withoutControls,
-                            ...(nextControl ? [nextControl.id] : []),
-                          ],
-                        }
-                    );
-                  }}
-                  ariaLabel="Control"
-                />
-              </Field>}
-
-              {allowCharges && <Field id={`control-charge-${safeId}`} label="Control Charge">
-                <SelectMenu
-                  id={`control-charge-${safeId}`}
-                  value={controlCharge ? String(controlCharge.id) : ''}
-                  options={[
-                    { value: '', label: 'No catalog charge' },
-                    ...chargeOptions(isMotorized ? 'motorized' : 'manual'),
-                  ]}
-                  onChange={(value) => setSingleCharge(
-                    isMotorized ? 'motorized' : 'manual',
-                    value ? Number(value) : null,
-                  )}
-                  ariaLabel="Control Charge"
-                  showOptionSuffix
-                />
-              </Field>}
-
-              {/* Option Tiles (Alexa & Pelmet disabled with lock tooltip if feature is off) */}
-              <div className="qbc-option-grid">
-                {allowMotor && allowCharges && isMotorized && charges.some((charge) => charge.kind === 'alexa') && (
-                  <OptionTile
-                    id={`alexa-${safeId}`}
-                    checked={surface.spec.smart_integration}
-                    disabled={!allowCharges}
-                    tooltip={!allowCharges ? `Control & Charges aren't enabled for ${workTypeName || 'this scope of work'}` : undefined}
-                    onChange={(checked) =>
-                      onUpdateSpec(
-                        checked
-                          ? {
-                            smart_integration: true,
-                            alexa_quantity: Math.max(1, Number(surface.spec.alexa_quantity) || 1),
-                            alexa_unit_price: alexaCharge?.price ?? charges.find((charge) => charge.kind === 'alexa')?.price ?? '0',
-                            selected_charge_ids: replaceChargeKind(
-                              surface.spec,
-                              charges,
-                              'alexa',
-                              alexaCharge?.id ?? charges.find((charge) => charge.kind === 'alexa')?.id ?? null,
-                            ),
-                          }
-                          : {
-                            smart_integration: false,
-                            alexa_quantity: 0,
-                            selected_charge_ids: replaceChargeKind(surface.spec, charges, 'alexa', null),
-                          }
-                      )
-                    }
-                    label="Smart Integration (Alexa)"
-                    icon={Mic}
-                  />
-                )}
-                {allowPelmet && charges.some((charge) => charge.kind === 'pelmet') && <OptionTile
-                  id={`pelmet-${safeId}`}
-                  checked={surface.spec.pelmet_enabled}
-                  disabled={!allowPelmet}
-                  tooltip={!allowPelmet ? `Pelmet isn't enabled for ${workTypeName || 'this scope of work'}` : undefined}
-                  onChange={(checked) => {
-                    const fallback = pelmetCharge ?? charges.find((charge) => charge.kind === 'pelmet');
-                    onUpdateSpec({
-                      pelmet_enabled: checked,
-                      pelmet_width_cm: checked && !Number(surface.spec.pelmet_width_cm)
-                        ? surface.width_cm
-                        : surface.spec.pelmet_width_cm,
-                      pelmet_price_per_metre: checked ? fallback?.price ?? 0 : 0,
-                      selected_charge_ids: replaceChargeKind(
-                        surface.spec,
-                        charges,
-                        'pelmet',
-                        checked ? fallback?.id ?? null : null,
-                      ),
-                    });
-                  }}
-                  label="Add Pelmet"
-                  icon={PanelTop}
-                />}
-              </div>
-            </div>
-
-            {/* Opening Direction (draw feature) */}
-            {allowDraw && <div className="mt-3">
-              <Field id={`draw-${safeId}`} label="Opening Direction" error={fieldErrors.opening_direction}>
-                <SelectMenu
-                  id={`draw-${safeId}`}
-                  value={surface.opening_direction || 'one_way'}
-                  options={drawOptions}
-                  onChange={(val) => onUpdateSurface?.({ opening_direction: val })}
-                  ariaLabel="Opening Direction"
-                />
-              </Field>
-            </div>
-
-            }
-            {/* Extra Fields for Motor, Alexa, Pelmet */}
-            {(surface.spec.motor_control_type === 'motorized' || surface.spec.smart_integration || surface.spec.pelmet_enabled) && (
-              <div className="qbc-extra-fields mt-3">
-                {/* Motor Type Selection */}
-                {allowMotor && surface.spec.motor_control_type === 'motorized' && (
-                  <div className="col-span-full">
-                    <Field id={`motor-${safeId}`} label="Motor Type" error={fieldErrors.motor_type}>
-                      {allowMotor && motors.length === 0 ? (
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
-                          No motors selected for this scope of work yet.
-                        </div>
-                      ) : (
-                        <SelectMenu
-                          id={`motor-${safeId}`}
-                          value={surface.spec.motor_type == null ? '' : String(surface.spec.motor_type)}
-                          options={[{ value: '', label: 'Select Motor' }, ...motorOptions]}
-                          onChange={(value) => {
-                            const motorId = value ? Number(value) : null;
-                            const chosenMotor = motorId ? motors.find((m) => m.id === motorId) : null;
-                            onUpdateSpec({
-                              motor_type: motorId,
-                              motor_price_per_unit: chosenMotor?.price_per_m2 ?? '0',
-                            });
-                          }}
-                          ariaLabel="Motor Type"
-                          showOptionSuffix
-                          disabled={motors.length === 0}
-                          placeholder={motors.length ? 'Select motor' : 'No motors available'}
-                        />
-                      )}
-                    </Field>
-                    <div className="qbc-addon-controls mt-3">
-                      <Field id={`motor-quantity-${safeId}`} label="Motor Qty" error={fieldErrors.motor_quantity}>
-                        <input id={`motor-quantity-${safeId}`} type="number" min="1" max="9999" step="1" value={surface.spec.motor_quantity ?? 1} onChange={(event) => onUpdateSpec({ motor_quantity: Number(event.target.value) })} className="qbc-input" />
-                      </Field>
-                      <Field id={`motor-basis-${safeId}`} label="Motor Price Basis" error={fieldErrors.motor_pricing_unit}>
-                        <SelectMenu id={`motor-basis-${safeId}`} value={surface.spec.motor_pricing_unit ?? 'm2'} options={[{ value: 'm2', label: 'Per m² × quantity' }, { value: 'unit', label: 'Per motor × quantity' }]} onChange={(value) => onUpdateSpec({ motor_pricing_unit: value as 'm2' | 'unit' })} ariaLabel="Motor Price Basis" />
-                      </Field>
-                    </div>
-                  </div>
-                )}
-
-                {/* Alexa Controls */}
-                {allowCharges && surface.spec.smart_integration && (
-                  <>
-                    <Field id={`alexa-quantity-${safeId}`} label="Qty" error={fieldErrors.alexa_quantity}>
-                      <input
-                        id={`alexa-quantity-${safeId}`}
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={surface.spec.alexa_quantity}
-                        onChange={(event) => onUpdateSpec({ alexa_quantity: Number(event.target.value) })}
-                        className="qbc-input"
-                      />
-                    </Field>
-                    <Field id={`alexa-price-${safeId}`} label="Alexa Option" error={fieldErrors.alexa_unit_price}>
-                      <SelectMenu
-                        id={`alexa-price-${safeId}`}
-                        value={alexaCharge ? String(alexaCharge.id) : ''}
-                        options={chargeOptions('alexa')}
-                        onChange={(value) => setSingleCharge('alexa', Number(value))}
-                        ariaLabel="Alexa Option"
-                        showOptionSuffix
-                      />
-                    </Field>
-                  </>
-                )}
-
-                {/* Pelmet Controls */}
-                {allowPelmet && surface.spec.pelmet_enabled && (
-                  <>
-                    <Field id={`pelmet-width-${safeId}`} label="Width (cm)" error={fieldErrors.pelmet_width_cm}>
-                      <input
-                        id={`pelmet-width-${safeId}`}
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={surface.spec.pelmet_width_cm}
-                        onChange={(event) => onUpdateSpec({ pelmet_width_cm: event.target.value })}
-                        className="qbc-input"
-                      />
-                    </Field>
-                    <Field id={`pelmet-price-${safeId}`} label="Pelmet Option" error={fieldErrors.pelmet_price_per_metre}>
-                      <SelectMenu
-                        id={`pelmet-price-${safeId}`}
-                        value={pelmetCharge ? String(pelmetCharge.id) : ''}
-                        options={chargeOptions('pelmet')}
-                        onChange={(value) => setSingleCharge('pelmet', Number(value))}
-                        ariaLabel="Pelmet Option"
-                        showOptionSuffix
-                      />
-                    </Field>
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* Catalog-driven charge breakdown */}
-            <dl className="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm grid gap-1.5" aria-label="Control and charge breakdown">
-              <div className="flex justify-between">
-                <dt className="text-slate-600">
-                  {isMotorized ? 'Motorized control charge' : 'Manual control charge'}
-                  {controlCharge && <span className="text-slate-400"> (AED {pricingRate(surface.spec, `charge:${controlCharge.id}`, controlCharge.price, isB2B).toFixed(2)} {chargeUnitText(controlCharge)})</span>}
-                </dt>
-                <dd className="font-semibold">{controlCharge ? `AED ${money(controlChargeTotal)}` : 'Not set in catalog'}</dd>
-              </div>
-              {isMotorized && (
-                <div className="flex justify-between">
-                  <dt className="text-slate-600">Motor{selectedMotor ? ` (${selectedMotor.name})` : ''}</dt>
-                  <dd className="font-semibold">AED {money(motorUnitTotal)}</dd>
-                </div>
-              )}
-              {isMotorized && surface.spec.smart_integration && (
-                <div className="flex justify-between">
-                  <dt className="text-slate-600">Alexa ({surface.spec.alexa_quantity} × AED {Number(surface.spec.alexa_unit_price || 0).toFixed(2)})</dt>
-                  <dd className="font-semibold">AED {money(alexaTotal)}</dd>
-                </div>
-              )}
-              {allowPelmet && surface.spec.pelmet_enabled && (
-                <div className="flex justify-between">
-                  <dt className="text-slate-600">
-                    Pelmet charge
-                    {pelmetCharge && <span className="text-slate-400"> (AED {pricingRate(surface.spec, `charge:${pelmetCharge.id}`, pelmetCharge.price, isB2B).toFixed(2)} per m)</span>}
-                  </dt>
-                  <dd className="font-semibold">AED {money(pelmetTotal)}</dd>
-                </div>
-              )}
-            </dl>
-          </section>
-
-          }
-          {/* Section: Pricing */}
-          <section className="qbc-section" role="group" aria-labelledby={`pricing-heading-${safeId}`}>
-            <h3 className="qbc-section-heading qbc-section-heading--pricing" id={`pricing-heading-${safeId}`}>
-              <span className="qbc-section-icon"><Banknote size={14} aria-hidden="true" /></span>
-              <span>Pricing</span>
-            </h3>
-            {isB2B && <p className="qbc-b2b-hint">Edit rates for this quotation. Catalog prices stay the same.</p>}
-            <div className="qbc-pricing-grid">
-              <PriceField id={`surface-price-${safeId}`} label="Fabric Amount" value={fabricTotal.toFixed(2)} readOnly />
-              {isMotorized && <PriceField id={`motor-price-${safeId}`} label={`Motor Rate (${surface.spec.motor_pricing_unit === 'unit' ? 'per motor' : 'per m²'})`} value={rateValue('motor', selectedMotor?.price_per_m2 ?? surface.spec.motor_price_per_unit)} readOnly={!isB2B} onChange={(value) => updateRate('motor', value)} error={fieldErrors.price_overrides || fieldErrors.motor_price_per_unit} />}
-              {isB2B && pricing.lines.filter((line) => line.kind !== 'other').map((line) => (
-                <PriceField key={line.id} id={`charge-rate-${safeId}-${line.id}`} label={`${line.name} Rate`} value={rateValue(`charge:${line.id}`, charges.find((charge) => charge.id === line.id)?.price ?? line.price ?? 0)} onChange={(value) => updateRate(`charge:${line.id}`, value)} error={fieldErrors.price_overrides} />
-              ))}
-              {isB2B && surface.spec.smart_integration && !alexaCharge && <PriceField id={`legacy-alexa-${safeId}`} label="Alexa Unit Rate" value={rateValue('alexa', surface.spec.alexa_unit_price)} onChange={(value) => updateRate('alexa', value)} />}
-              {isB2B && surface.spec.pelmet_enabled && !pelmetCharge && <PriceField id={`legacy-pelmet-${safeId}`} label="Pelmet Rate (per m)" value={rateValue('pelmet', surface.spec.pelmet_price_per_metre)} onChange={(value) => updateRate('pelmet', value)} />}
-            </div>
-            {isB2B && Object.keys(surface.spec.price_overrides || {}).length > 0 && <button type="button" className="qbc-rate-reset" onClick={() => onUpdateSpec({ price_overrides: {} })}>Reset to catalog rates</button>}
-          </section>
-
-          {/* Section: Add-on */}
-          {allowCharges && extraCharges.length > 0 && <section className="qbc-section" role="group" aria-labelledby={`addon-heading-${safeId}`}>
-            <h3 className="qbc-section-heading qbc-section-heading--addon" id={`addon-heading-${safeId}`}>
-              <span className="qbc-section-icon"><PlusSquare size={14} aria-hidden="true" /></span>
-              <span>Add-on</span>
-            </h3>
-            <div className="qbc-addon-grid">
-              {extraCharges.length === 0 ? (
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
-                  No additional charges selected for this scope of work.
-                </div>
-              ) : extraCharges.map((charge) => {
-                const checked = selectedIds.includes(charge.id);
-                const line = pricing.lines.find((item) => item.id === charge.id);
-                return (
-                  <div key={charge.id} className={`qbc-addon-item${checked ? ' is-selected' : ''}`}>
-                    <label>
-                      <span className="flex items-center gap-2 min-w-0">
-                        <Tag size={15} aria-hidden="true" />
-                        <input type="checkbox" checked={checked} onChange={(event) => {
-                          const ids = selectedChargeIds(surface.spec);
-                          onUpdateSpec({ selected_charge_ids: event.target.checked ? Array.from(new Set([...ids, charge.id])) : ids.filter((id) => id !== charge.id), charge_lines: event.target.checked ? surface.spec.charge_lines : (surface.spec.charge_lines || []).filter((item) => item.id !== charge.id), addon_amount: 0, addon_label: '' });
-                        }} className="w-4 h-4 rounded border-slate-300" />
-                        <span className="text-sm font-semibold text-slate-700">{charge.name}</span>
-                      </span>
-                      <span className="text-xs text-slate-500">{chargeUnitText(charge)}</span>
-                    </label>
-                    {checked && <>
-                      <div className="qbc-addon-controls">
-                        <Field id={`addon-qty-${safeId}-${charge.id}`} label="Qty" error={fieldErrors.charge_lines}>
-                          <input id={`addon-qty-${safeId}-${charge.id}`} type="number" min="1" max="9999" step="1" value={chargeQuantity(surface.spec, charge.id)} onChange={(event) => updateQuantity(charge.id, Number(event.target.value))} className="qbc-input" />
-                        </Field>
-                        <PriceField id={`addon-rate-${safeId}-${charge.id}`} label="Unit Rate" hint={chargeUnitText(charge)} value={rateValue(`charge:${charge.id}`, charge.price)} readOnly={!isB2B} onChange={(value) => updateRate(`charge:${charge.id}`, value)} error={fieldErrors.price_overrides} />
-                      </div>
-                      <div className="qbc-addon-amount"><span>{Number(line?.billable_quantity ?? 0).toFixed(2)} {charge.unit === 'flat' ? 'units' : charge.unit === 'm2' ? 'm²' : 'm'}</span><strong>AED {Number(line?.total ?? 0).toFixed(2)}</strong></div>
-                    </>}
-                  </div>
-                );
-              })}
-            </div>
-          </section>}
-
-          {/* Total Row */}
-          {showTotal && <div className={`qbc-total-row${isPulsing ? ' is-pulsing' : ''}`} aria-live="off">
-            <span className="qbc-total-label"><Receipt size={17} aria-hidden="true" />Line total</span>
-            <span className={`qbc-total-value${total === 0 ? ' is-zero' : ''}`}>
-              <span>AED</span>
-              <strong>{totalDisplay}</strong>
-            </span>
-          </div>}
-          <span className="qbc-visually-hidden" aria-live="polite">{announcedTotal}</span>
+            {/* Total Row */}
+            {showTotal && <div className={`qbc-total-row scx-total${isPulsing ? ' is-pulsing' : ''}`} aria-live="off">
+              <span className="qbc-total-label"><Receipt size={17} aria-hidden="true" />Line total</span>
+              <span className={`qbc-total-value${total === 0 ? ' is-zero' : ''}`}>
+                <span>AED</span>
+                <strong>{totalDisplay}</strong>
+              </span>
+            </div>}
+            <span className="qbc-visually-hidden" aria-live="polite">{announcedTotal}</span>
           </div>
         </div>
       </div>

@@ -43,7 +43,6 @@ import {
 import AddAreaModal from './components/AddAreaModal';
 import DraftPricingSummary from './components/DraftPricingSummary';
 import AddSurfaceModal from './components/AddSurfaceModal';
-import { useSurfaceTypes } from './hooks/useSurfaceTypes';
 import QuotationHeader from './components/QuotationHeader';
 import './QuotationBuilderPage.css';
 
@@ -130,7 +129,7 @@ export default function QuotationBuilderPage() {
   const [newAreaData, setNewAreaData] = useState({ type: '', display_name: '' });
   const [newSurfaceData, setNewSurfaceData] = useState({
     surface_name: '',
-    surface_type: 'window_curtain_path',
+    surface_type: '',
     width_cm: '',
     height_cm: '',
     opening_direction: 'one_way',
@@ -210,7 +209,6 @@ export default function QuotationBuilderPage() {
     queryKey: ['quotations', 'for-duplicate-check'],
     queryFn: () => quotationsApi.list(),
   });
-  const surfaceTypes = useSurfaceTypes();
 
   const toArray = <T,>(res: any): T[] => {
     const d = res?.data;
@@ -377,7 +375,7 @@ export default function QuotationBuilderPage() {
       tempId: createDraftId('surface'),
       work_type: null,
       surface_name: newSurfaceData.surface_name,
-      surface_type: newSurfaceData.surface_type,
+      surface_type: newSurfaceData.surface_type.trim() || 'Window',
       width_cm: parseFloat(newSurfaceData.width_cm),
       height_cm: parseFloat(newSurfaceData.height_cm),
       opening_direction: newSurfaceData.opening_direction,
@@ -418,7 +416,7 @@ export default function QuotationBuilderPage() {
 
     setNewSurfaceData({
       surface_name: '',
-      surface_type: 'window_curtain_path',
+      surface_type: '',
       width_cm: '',
       height_cm: '',
       opening_direction: 'one_way',
@@ -1074,7 +1072,6 @@ export default function QuotationBuilderPage() {
         onTypeChange={(surface_type) => setNewSurfaceData({ ...newSurfaceData, surface_type })}
         onWidthChange={(width_cm) => setNewSurfaceData({ ...newSurfaceData, width_cm })}
         onHeightChange={(height_cm) => setNewSurfaceData({ ...newSurfaceData, height_cm })}
-        typeOptions={surfaceTypes.options}
         widthPlaceholder="240"
         heightPlaceholder="310"
         widthMin={0}

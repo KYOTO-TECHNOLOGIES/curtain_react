@@ -222,19 +222,12 @@ export default function SurfaceCard({
     const motorOptions = motors.map((m: any) => ({
       value: String(m.id),
       label: m.name,
-      suffix: m.price_per_m2 != null ? `AED ${m.price_per_m2} / m²` : undefined,
+      suffix: m.price_per_m2 != null ? `AED ${m.price_per_m2} ${m.pricing_unit === 'flat' ? 'flat' : '/ m²'}` : undefined,
     }));
 
     const controlOptions = [
       { value: 'manual', label: 'Manual' },
       { value: 'motorized', label: 'Motorized' },
-    ];
-
-    const surfaceTypeOptions = [
-      { value: 'window_curtain_path', label: 'Window (Curtain Path)' },
-      { value: 'wall_to_wall_track', label: 'Wall-to-Wall Track' },
-      { value: 'bay_window', label: 'Bay Window' },
-      { value: 'sliding_door', label: 'Sliding Door' },
     ];
 
     const openingOptions = [
@@ -274,11 +267,13 @@ export default function SurfaceCard({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Surface Type</label>
-              <SelectMenu
-                value={surface.surface_type || 'window_curtain_path'}
-                options={surfaceTypeOptions}
-                onChange={(val) => onChangeSurface('surface_type', val)}
-                ariaLabel="Surface Type"
+              <input
+                type="text"
+                value={surface.surface_type || ''}
+                onChange={(e) => onChangeSurface('surface_type', e.target.value)}
+                placeholder="e.g., Window, Sliding Door"
+                aria-label="Surface Type"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-[#2F5D8F]/20 focus:border-[#2F5D8F] text-sm font-medium text-slate-800 placeholder:text-slate-400 transition-all"
               />
             </div>
             <div>
