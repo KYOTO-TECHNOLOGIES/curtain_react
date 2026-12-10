@@ -387,6 +387,7 @@ export default function AddSurfaceModal({
           <input
             id={`${id}-type`}
             type="text"
+            maxLength={100}
             value={type}
             placeholder={typePlaceholder}
             autoComplete="off"

@@ -21,6 +21,7 @@ import {
   ImagePlus,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
+import { prepareFabricPhoto } from '../../lib/fabricPhotos';
 import {
   catalogApi,
   type WorkType,
@@ -714,7 +715,7 @@ export default function CatalogPage() {
           price_per_unit: formData.price_per_unit,
           ...(removeItemImage && !itemImageFile ? { image: null } : {}),
         };
-        const imageToUpload = itemImagesEnabled ? itemImageFile : null;
+        const imageToUpload = itemImagesEnabled && itemImageFile ? await prepareFabricPhoto(itemImageFile) : null;
         if (editingItem) {
           await catalogApi.updateItem(editingItem.id, itemPayload, imageToUpload);
           showToast('Saved', 'success');

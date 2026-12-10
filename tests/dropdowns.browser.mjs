@@ -24,7 +24,8 @@ const initialOptions = [
   { id: 201, model: 20, model_name: 'Wave', work_type: 2, name: 'Premium Sheer', price_per_unit: '42', image: null },
   { id: 210, model: 21, model_name: 'Pinch Pleat', work_type: 2, name: 'Blackout', price_per_unit: '65', image: null },
 ];
-const motors = [{ id: 1, name: 'Basic Motor', price_per_m2: '20' }, { id: 2, name: 'Premium Motor', price_per_m2: '35' }];
+const motors = [{ id: 1, name: 'Basic Motor', price_per_m2: '20', pricing_unit: 'm2' }, { id: 2, name: 'Premium Motor', price_per_m2: '35', pricing_unit: 'flat' }];
+const imageDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jz1kAAAAASUVORK5CYII=';
 const charges = [
   { id: 1, name: 'Manual Control', kind: 'manual', price: '5', unit: 'flat' },
   { id: 2, name: 'Motorized Control', kind: 'motorized', price: '10', unit: 'flat' },
@@ -63,7 +64,7 @@ async function fixture(width = 1280, delayedEndpoint) {
     localStorage.setItem('accessToken', 'fixture-token');
     localStorage.setItem('user', JSON.stringify(account));
   }, user);
-  const state = { styles: structuredClone(initialStyles), options: structuredClone(initialOptions), quote: structuredClone(originalQuote), writes: [], errors: [], requests: [] };
+  const state = { styles: structuredClone(initialStyles), options: structuredClone(initialOptions), motors: structuredClone(motors), quote: structuredClone(originalQuote), writes: [], uploads: [], errors: [], requests: [] };
   const gate = deferred();
   const requested = deferred();
   const page = await context.newPage();
@@ -88,14 +89,27 @@ async function fixture(width = 1280, delayedEndpoint) {
     }
     let body = [], status = 200;
     if (method === 'POST' || method === 'PATCH') {
-      const data = route.request().postDataJSON();
+      let data;
+      if (route.request().headers()['content-type']?.startsWith('multipart/form-data')) {
+        const bytes = route.request().postDataBuffer();
+        const form = await new Response(bytes, { headers: { 'Content-Type': route.request().headers()['content-type'] } }).formData();
+        const photo = form.get('image');
+        state.uploads.push({ size: photo.size, type: photo.type, requestBytes: bytes.length });
+        data = { name: form.get('name'), model: Number(form.get('model')), price_per_unit: form.get('price_per_unit'), image: imageDataUrl };
+      } else data = route.request().postDataJSON();
       state.writes.push({ path, data });
       if (path === 'catalog/styles/' || /^catalog\/styles\/\d+\/$/.test(path)) {
         body = { ...data, id: Number(path.split('/')[2]) || 30, work_type_name: scopes.find((scope) => scope.id === data.work_type)?.name };
         state.styles = [...state.styles.filter((style) => style.id !== body.id), body];
       } else if (path === 'catalog/options/' || /^catalog\/options\/\d+\/$/.test(path)) {
-        body = { ...data, id: Number(path.split('/')[2]) || 300, model_name: state.styles.find((style) => style.id === data.model)?.name };
+        const id = Number(path.split('/')[2]) || 300;
+        const style = state.styles.find((style) => style.id === data.model);
+        body = { ...state.options.find((option) => option.id === id), ...data, id, model_name: style?.name, work_type: style?.work_type };
         state.options = [...state.options.filter((option) => option.id !== body.id), body];
+      } else if (path === 'catalog/motors/' || /^catalog\/motors\/\d+\/$/.test(path)) {
+        const id = Number(path.split('/')[2]) || 30;
+        body = { ...state.motors.find((motor) => motor.id === id), ...data, id };
+        state.motors = [...state.motors.filter((motor) => motor.id !== id), body];
       } else if (path === 'quotations/' || path === 'quotations/QT-TEST/') {
         state.quote = { ...state.quote, ...data, areas: data.areas_data.map((area) => ({ ...area, surfaces: area.surfaces.map((surface) => ({ ...surface, spec: { ...surface.spec, fabric_total: '252', line_item_total: '462' } })) })) };
         body = state.quote;
@@ -108,7 +122,7 @@ async function fixture(width = 1280, delayedEndpoint) {
     else if (path === 'catalog/work-types/') body = scopes;
     else if (path === 'catalog/styles/') body = state.styles;
     else if (path === 'catalog/options/') body = state.options;
-    else if (path === 'catalog/motors/') body = motors;
+    else if (path === 'catalog/motors/') body = state.motors;
     else if (path === 'catalog/charges/') body = charges;
     else if (path === 'quotations/QT-TEST/') body = state.quote;
     else if (path === 'quotations/') body = [state.quote];
@@ -215,6 +229,25 @@ async function quotationSelections(delayedEndpoint) {
 
     await page.goto(`${origin}/quotations/QT-TEST/edit`);
     await page.getByRole('button', { name: 'Expand Living', exact: true }).click();
+    if (delayedEndpoint === 'catalog/options/') {
+      await card.getByRole('button', { name: 'Add Fabric', exact: true }).click();
+      await card.getByRole('button', { name: 'Add Fabric', exact: true }).click();
+      assert.equal(await card.getByRole('button', { name: 'Add Fabric', exact: true }).isDisabled(), true);
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await card.locator('.surface-fabric-card').first().scrollIntoViewIfNeeded();
+        const clipped = await card.locator('.surface-fabric-card').evaluateAll((fabrics) => fabrics.some((fabric) => {
+          const bounds = fabric.getBoundingClientRect(), parent = fabric.closest('.qbc-surface-card').getBoundingClientRect();
+          const inputs = [...fabric.querySelectorAll('input:not([type="file"])')];
+          return bounds.right > parent.right + 1 || bounds.left < parent.left - 1
+            || inputs.some((input) => input.getBoundingClientRect().right > bounds.right + 1);
+        }));
+        assert.equal(clipped, false, `Three fabric cards fit inside the surface at ${width}px`);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
+      }
+      await page.setViewportSize({ width: 1280, height: 1000 });
+      console.log('PASS: three fabric cards and their fields fit narrow mobile screens');
+    }
     await choose(page, card.getByRole('combobox', { name: 'Style', exact: true }), 'Pinch Pleat');
     await selectedText(card.getByRole('combobox', { name: 'Option', exact: true }), 'Blackout');
     await choose(page, card.getByRole('combobox', { name: 'Scope of Work', exact: true }), 'Carpet');
@@ -250,7 +283,9 @@ async function quotationCreationAndFilters() {
     await page.getByRole('button', { name: 'Add Area', exact: true }).click();
     await page.getByRole('button', { name: 'Add surface to New room', exact: true }).click();
     const modal = page.getByRole('dialog', { name: 'Add Surface', exact: true });
-    assert.match(await modal.getByRole('combobox', { name: 'Type', exact: true }).innerText(), /Window/);
+    const type = modal.getByRole('textbox', { name: 'Type', exact: true });
+    assert.equal(await type.inputValue(), '');
+    await type.fill('Corner balcony / East opening');
     await modal.getByRole('textbox', { name: 'Name', exact: true }).fill('New window');
     await modal.getByLabel('Width (cm)').fill('200');
     await modal.getByLabel('Height (cm)').fill('300');
@@ -258,14 +293,15 @@ async function quotationCreationAndFilters() {
     const card = page.locator('.qbc-surface-card').first();
     const scope = card.getByRole('combobox', { name: 'Scope of Work', exact: true });
     assert.equal(await scope.innerText(), 'Select scope of work');
-    assert.equal(await card.getByRole('combobox', { name: 'Style', exact: true }).count(), 0);
+    assert.equal(await card.getByRole('combobox', { name: 'Style', exact: true }).isDisabled(), true);
+    assert.equal(await card.getByRole('combobox', { name: 'Option', exact: true }).isDisabled(), true);
     await choose(page, scope, 'Carpet');
     await selectedText(card.getByRole('combobox', { name: 'Style', exact: true }), 'Loop Pile');
     await selectedText(card.getByRole('combobox', { name: 'Option', exact: true }), 'Wool');
     await page.getByRole('button', { name: 'Save Quotation', exact: true }).click();
     await page.waitForURL('**/quotations/QT-TEST');
     const surface = state.writes.at(-1).data.areas_data[0].surfaces[0];
-    assert.equal(surface.surface_type, 'window_curtain_path');
+    assert.equal(surface.surface_type, 'Corner balcony / East opening');
     assert.equal(surface.work_type, 1);
     assert.equal(surface.spec.model, 10);
     assert.equal(surface.spec.catalog_item, 100);
@@ -297,6 +333,102 @@ async function quotationCreationAndFilters() {
   } finally { await f.close(); }
 }
 
+async function motorPricingUnits() {
+  const f = await fixture();
+  try {
+    const { page, state } = f;
+    await page.goto(`${origin}/catalog`);
+    await page.getByRole('tab', { name: /^Motors/ }).click();
+    await page.getByRole('button', { name: 'Add Motor', exact: true }).click();
+    const modal = page.locator('.default-modal-card');
+    await modal.getByRole('textbox').fill('Flat test motor');
+    await choose(page, modal.getByRole('combobox', { name: 'Motor Charge Type', exact: true }), 'Flat Charge');
+    await modal.getByRole('spinbutton').fill('45');
+    await modal.getByRole('button', { name: 'Create', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(state.writes.at(-1).data.pricing_unit, 'flat');
+    await page.getByRole('button', { name: 'Edit Flat test motor', exact: true }).click();
+    await selectedText(modal.getByRole('combobox', { name: 'Motor Charge Type', exact: true }), 'Flat Charge');
+    await choose(page, modal.getByRole('combobox', { name: 'Motor Charge Type', exact: true }), 'Per Meter (m²)');
+    await modal.getByRole('button', { name: 'Save Changes', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(state.writes.at(-1).data.pricing_unit, 'm2');
+
+    await page.goto(`${origin}/quotations/QT-TEST/edit`);
+    await page.getByRole('button', { name: 'Expand Living', exact: true }).click();
+    const card = page.locator('.qbc-surface-card').first();
+    await choose(page, card.getByRole('combobox', { name: 'Motor Type', exact: true }), /Basic Motor/);
+    await selectedText(card.getByRole('combobox', { name: 'Motor Price Basis', exact: true }), 'Per m²');
+    await choose(page, card.getByRole('combobox', { name: 'Motor Type', exact: true }), /Premium Motor/);
+    await selectedText(card.getByRole('combobox', { name: 'Motor Price Basis', exact: true }), 'Flat per motor');
+    await card.getByLabel('Motor Qty', { exact: true }).fill('3');
+    await card.locator('.qbc-total-value strong').filter({ hasText: '497.00' }).waitFor();
+    await page.getByRole('button', { name: 'Save Quotation', exact: true }).click();
+    await page.waitForURL('**/quotations/QT-TEST');
+    const spec = state.writes.at(-1).data.areas_data[0].surfaces[0].spec;
+    assert.equal(spec.motor_type, 2);
+    assert.equal(spec.motor_pricing_unit, 'unit');
+    assert.equal(spec.motor_quantity, 3);
+    console.log('PASS: motor pricing unit persists in the catalogue and applies to quotation quantities and totals');
+    assert.deepEqual(state.errors, []);
+  } finally { await f.close(); }
+}
+
+async function optionImages() {
+  const previous = scopes[1].features;
+  scopes[1].features = { ...previous, images: true };
+  const f = await fixture();
+  try {
+    const { page, state } = f;
+    await page.goto(`${origin}/catalog`);
+    await page.getByRole('tab', { name: /^Options/ }).click();
+    await page.getByRole('button', { name: 'Add Option', exact: true }).click();
+    const modal = page.locator('.default-modal-card');
+    await choose(page, modal.getByRole('combobox', { name: 'Scope of Work', exact: true }), 'Carpet');
+    assert.equal(await modal.getByLabel('Option Image', { exact: true }).count(), 0);
+    await choose(page, modal.getByRole('combobox', { name: 'Scope of Work', exact: true }), 'Curtains');
+    await choose(page, modal.getByRole('combobox', { name: 'Style', exact: true }), /Wave/);
+    await modal.getByRole('textbox').last().fill('Image option');
+    await modal.getByRole('spinbutton', { name: 'Price Per Unit', exact: true }).fill('55');
+    const data = await page.evaluate(() => {
+      const canvas = document.createElement('canvas'); canvas.width = 700; canvas.height = 700;
+      const context = canvas.getContext('2d'), pixels = context.createImageData(700, 700);
+      let seed = 42;
+      for (let index = 0; index < pixels.data.length; index += 4) {
+        for (let color = 0; color < 3; color++) { seed = (seed * 1664525 + 1013904223) >>> 0; pixels.data[index + color] = seed >>> 24; }
+        pixels.data[index + 3] = 255;
+      }
+      context.putImageData(pixels, 0, 0);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const buffer = Buffer.from(data, 'base64');
+    assert.ok(buffer.length > 1024 * 1024);
+    await modal.getByLabel('Option Image', { exact: true }).setInputFiles({ name: 'option.png', mimeType: 'image/png', buffer });
+    await modal.getByRole('button', { name: 'Create', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(state.uploads.length, 1);
+    assert.equal(state.uploads[0].type, 'image/jpeg');
+    assert.ok(state.uploads[0].requestBytes < 1024 * 1024, 'Resized option photo fits the existing server upload limit');
+    await page.goto(`${origin}/quotations/QT-TEST/edit`);
+    await page.getByRole('button', { name: 'Expand Living', exact: true }).click();
+    const card = page.locator('.qbc-surface-card').first();
+    await choose(page, card.getByRole('combobox', { name: 'Option', exact: true }), /Image option/);
+    await card.locator('.scx-selected-thumb').waitFor();
+    await choose(page, card.getByRole('combobox', { name: 'Scope of Work', exact: true }), 'Carpet');
+    assert.equal(await card.locator('.scx-selected-thumb').count(), 0);
+    await page.goto(`${origin}/catalog`);
+    await page.getByRole('tab', { name: /^Options/ }).click();
+    await page.getByRole('button', { name: 'Edit Image option', exact: true }).click();
+    await modal.getByRole('img', { name: 'Image option', exact: true }).waitFor();
+    await modal.getByRole('button', { name: 'Remove', exact: true }).click();
+    await modal.getByRole('button', { name: 'Save Changes', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(state.writes.at(-1).data.image, null);
+    console.log('PASS: scope-gated option images upload, preview, reopen, and remove; large photos fit the proxy limit');
+    assert.deepEqual(state.errors, []);
+  } finally { await f.close(); scopes[1].features = previous; }
+}
+
 try {
   const only = process.env.DROPDOWN_CASE;
   if (!only || only === 'catalog') {
@@ -308,6 +440,8 @@ try {
     await quotationSelections('catalog/styles/');
   }
   if (!only || only === 'create') await quotationCreationAndFilters();
+  if (!only || only === 'motor') await motorPricingUnits();
+  if (!only || only === 'images') await optionImages();
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

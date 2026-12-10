@@ -116,6 +116,7 @@
 
 .qbc-surface-card.scx .scx-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
@@ -125,6 +126,7 @@
 
 .qbc-surface-card.scx .scx-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
   padding: 22px 0;
@@ -190,6 +192,7 @@
 
 .qbc-surface-card.scx .scx-section-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
 }
