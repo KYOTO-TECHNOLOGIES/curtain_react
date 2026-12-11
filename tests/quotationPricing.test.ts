@@ -33,6 +33,28 @@ test('B2C uses catalog prices even when overrides are present', () => {
   assert.equal(calculateSurfacePricing(spec, 200, 300, 'm2', charges, false).total, 1455);
 });
 
+test('flat scopes charge the option rate once per surface regardless of dimensions', () => {
+  const flatSpec: SurfaceSpec = { ...spec, motor_type: null, motor_control_type: 'manual', selected_charge_ids: [], charge_lines: [], smart_integration: false, alexa_quantity: 0, pelmet_enabled: false };
+  for (const [width, height] of [[200, 300], [600, 700]]) {
+    const result = calculateSurfacePricing(flatSpec, width, height, 'flat', []);
+    assert.equal(result.fabric, 120);
+    assert.equal(result.total, 120);
+  }
+  const trade = calculateSurfacePricing(spec, 200, 300, 'flat', charges, true);
+  assert.equal(trade.fabric, 90);
+  assert.equal(trade.total, 590);
+  assert.deepEqual(calculateQuotationTotals(trade.total, 10), { subtotal: 590, discountAmount: 59, vat: 26.55, total: 557.55 });
+});
+
+test('flat scopes keep the separate area-based motor and charge calculations', () => {
+  const areaCharge: ChargeTemplate = { id: 5, name: 'Area fitting', kind: 'other', unit: 'm2', price: '5' };
+  const result = calculateSurfacePricing({ ...spec, motor_quantity: 1, motor_pricing_unit: 'm2', selected_charge_ids: [5], charge_lines: [{ id: 5, quantity: 2 }], smart_integration: false, pelmet_enabled: false, price_overrides: {} }, 200, 300, 'flat', [areaCharge]);
+  assert.equal(result.fabric, 120);
+  assert.equal(result.motor, 1080);
+  assert.equal(result.addons, 60);
+  assert.equal(result.total, 1260);
+});
+
 test('running metre fabric uses length while motor and area charges use true m²', () => {
   const areaCharge: ChargeTemplate = { id: 5, name: 'Area charge', kind: 'other', unit: 'm2', price: '5' };
   const result = calculateSurfacePricing({ ...spec, motor_quantity: 1, motor_pricing_unit: 'm2', selected_charge_ids: [5], charge_lines: [{ id: 5, quantity: 2 }], smart_integration: false, pelmet_enabled: false, price_overrides: {} }, 200, 300, 'm', [areaCharge]);

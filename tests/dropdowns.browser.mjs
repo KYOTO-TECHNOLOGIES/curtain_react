@@ -64,7 +64,7 @@ async function fixture(width = 1280, delayedEndpoint) {
     localStorage.setItem('accessToken', 'fixture-token');
     localStorage.setItem('user', JSON.stringify(account));
   }, user);
-  const state = { styles: structuredClone(initialStyles), options: structuredClone(initialOptions), motors: structuredClone(motors), quote: structuredClone(originalQuote), writes: [], uploads: [], errors: [], requests: [] };
+  const state = { scopes: structuredClone(scopes), styles: structuredClone(initialStyles), options: structuredClone(initialOptions), motors: structuredClone(motors), quote: structuredClone(originalQuote), writes: [], uploads: [], errors: [], requests: [] };
   const gate = deferred();
   const requested = deferred();
   const page = await context.newPage();
@@ -98,8 +98,12 @@ async function fixture(width = 1280, delayedEndpoint) {
         data = { name: form.get('name'), model: Number(form.get('model')), price_per_unit: form.get('price_per_unit'), image: imageDataUrl };
       } else data = route.request().postDataJSON();
       state.writes.push({ path, data });
-      if (path === 'catalog/styles/' || /^catalog\/styles\/\d+\/$/.test(path)) {
-        body = { ...data, id: Number(path.split('/')[2]) || 30, work_type_name: scopes.find((scope) => scope.id === data.work_type)?.name };
+      if (path === 'catalog/work-types/' || /^catalog\/work-types\/\d+\/$/.test(path)) {
+        const id = Number(path.split('/')[2]) || 40;
+        body = { ...state.scopes.find((scope) => scope.id === id), motor_ids: [], charge_ids: [], ...data, id };
+        state.scopes = [...state.scopes.filter((scope) => scope.id !== id), body];
+      } else if (path === 'catalog/styles/' || /^catalog\/styles\/\d+\/$/.test(path)) {
+        body = { ...data, id: Number(path.split('/')[2]) || 30, work_type_name: state.scopes.find((scope) => scope.id === data.work_type)?.name };
         state.styles = [...state.styles.filter((style) => style.id !== body.id), body];
       } else if (path === 'catalog/options/' || /^catalog\/options\/\d+\/$/.test(path)) {
         const id = Number(path.split('/')[2]) || 300;
@@ -119,7 +123,7 @@ async function fixture(width = 1280, delayedEndpoint) {
     else if (path === 'users/') body = [user];
     else if (path === 'customers/2/') body = customer;
     else if (path === 'customers/') body = { count: 1, results: [customer] };
-    else if (path === 'catalog/work-types/') body = scopes;
+    else if (path === 'catalog/work-types/') body = state.scopes;
     else if (path === 'catalog/styles/') body = state.styles;
     else if (path === 'catalog/options/') body = state.options;
     else if (path === 'catalog/motors/') body = state.motors;
@@ -429,6 +433,73 @@ async function optionImages() {
   } finally { await f.close(); scopes[1].features = previous; }
 }
 
+async function flatScopePricing() {
+  const f = await fixture();
+  try {
+    const { page, state } = f;
+    await page.goto(`${origin}/catalog`);
+    await page.getByRole('tab', { name: /^Scopes of Work/ }).click();
+    await page.getByRole('button', { name: 'Add Scope of Work', exact: true }).click();
+    const modal = page.locator('.default-modal-card');
+    await modal.getByRole('textbox').fill('Sofa');
+    await choose(page, modal.getByRole('combobox', { name: 'Pricing Unit', exact: true }), 'Flat (flat)');
+    await modal.locator('label.catalog-toggle-tile').filter({ hasText: 'Opening Direction' }).click();
+    assert.equal(await modal.getByRole('checkbox', { name: /Opening Direction/ }).isChecked(), false);
+    await modal.getByRole('button', { name: 'Create', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(state.writes.at(-1).data.pricing_unit, 'flat');
+    assert.equal(state.writes.at(-1).data.features.images, true);
+    assert.equal(state.writes.at(-1).data.features.draw, false);
+    await page.getByRole('button', { name: 'Edit Sofa', exact: true }).click();
+    await selectedText(modal.getByRole('combobox', { name: 'Pricing Unit', exact: true }), 'Flat (flat)');
+    await modal.getByRole('button', { name: 'Save Changes', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(state.writes.at(-1).data.pricing_unit, 'flat');
+
+    await page.getByRole('tab', { name: /^Styles/ }).click();
+    await page.getByRole('button', { name: 'Add Style', exact: true }).click();
+    await choose(page, modal.getByRole('combobox', { name: 'Scope of Work', exact: true }), 'Sofa');
+    await modal.getByRole('textbox').fill('Sofa style');
+    await modal.getByRole('button', { name: 'Create', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
+    await page.getByRole('tab', { name: /^Options/ }).click();
+    await page.getByRole('button', { name: 'Add Option', exact: true }).click();
+    await choose(page, modal.getByRole('combobox', { name: 'Scope of Work', exact: true }), 'Sofa');
+    await choose(page, modal.getByRole('combobox', { name: 'Style', exact: true }), /Sofa style/);
+    await modal.getByRole('textbox').fill('Sofa option');
+    await modal.getByRole('spinbutton', { name: 'Price Per Unit', exact: true }).fill('125');
+    await modal.getByRole('button', { name: 'Create', exact: true }).click();
+    await modal.waitFor({ state: 'hidden' });
+
+    await page.goto(`${origin}/quotations/create?customer=2`);
+    await page.getByRole('button', { name: 'Add New Area', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Area Type', exact: true }).fill('Living Room');
+    await page.getByLabel(/^Area Name/).fill('Sofa room');
+    await page.getByRole('button', { name: 'Add Area', exact: true }).click();
+    for (const [index, width, height] of [[0, '200', '300'], [1, '600', '700']]) {
+      await page.getByRole('button', { name: 'Add surface to Sofa room', exact: true }).click();
+      const surfaceModal = page.getByRole('dialog', { name: 'Add Surface', exact: true });
+      await surfaceModal.getByRole('textbox', { name: 'Name', exact: true }).fill(`Sofa ${index + 1}`);
+      await surfaceModal.getByRole('textbox', { name: 'Type', exact: true }).fill('Sofa');
+      await surfaceModal.getByLabel('Width (cm)').fill(width);
+      await surfaceModal.getByLabel('Height (cm)').fill(height);
+      await surfaceModal.getByRole('button', { name: 'Add Surface', exact: true }).click();
+      const card = page.locator('.qbc-surface-card').nth(index);
+      await choose(page, card.getByRole('combobox', { name: 'Scope of Work', exact: true }), 'Sofa');
+      await selectedText(card.getByRole('combobox', { name: 'Option', exact: true }), 'Sofa option');
+      assert.equal(await card.getByRole('spinbutton', { name: /^Unit Rate \(flat\)/ }).inputValue(), '125');
+      await card.locator('.qbc-total-value strong').filter({ hasText: '125.00' }).waitFor();
+    }
+    await page.getByRole('button', { name: 'Save Quotation', exact: true }).click();
+    await page.waitForURL('**/quotations/QT-TEST');
+    const payload = state.writes.at(-1).data;
+    assert.equal(payload.work_type, 40);
+    assert.deepEqual(payload.areas_data[0].surfaces.map((surface) => [surface.work_type, surface.spec.catalog_item, surface.spec.unit_price_per_m2]), [[40, 300, '125'], [40, 300, '125']]);
+    assert.deepEqual(state.errors, []);
+    console.log('PASS: flat Sofa scope saves and reopens; quotations apply one option price per surface at different dimensions');
+  } finally { await f.close(); }
+}
+
 try {
   const only = process.env.DROPDOWN_CASE;
   if (!only || only === 'catalog') {
@@ -442,6 +513,7 @@ try {
   if (!only || only === 'create') await quotationCreationAndFilters();
   if (!only || only === 'motor') await motorPricingUnits();
   if (!only || only === 'images') await optionImages();
+  if (!only || only === 'flat') await flatScopePricing();
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
