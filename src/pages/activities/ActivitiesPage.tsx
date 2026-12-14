@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Filter, Loader2, Search } from 'lucide-react';
 import { activitiesApi } from '../../api/activities';
 import { Pagination } from '../../components/ui/Pagination';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { usePagination } from '../../hooks/usePagination';
 import type { ActivityLog } from '../../types';
 
@@ -75,17 +76,17 @@ export default function ActivitiesPage() {
 
           <div className="flex items-center gap-2">
             <Filter className="h-4 w-4 text-slate-400" />
-            <select
-              value={selectedType}
-              onChange={(event) => setSelectedType(event.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm text-slate-700 outline-none focus:border-indigo-500 focus:bg-white"
-            >
-              {targetTypeOptions.map((type) => (
-                <option key={type} value={type}>
-                  {type === 'all' ? 'All targets' : type}
-                </option>
-              ))}
-            </select>
+            <div className="w-48">
+              <SelectMenu
+                value={selectedType}
+                options={targetTypeOptions.map((type) => ({
+                  value: type,
+                  label: type === 'all' ? 'All targets' : type,
+                }))}
+                onChange={setSelectedType}
+                ariaLabel="Filter by target type"
+              />
+            </div>
           </div>
         </div>
 

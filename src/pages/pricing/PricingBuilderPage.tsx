@@ -12,6 +12,7 @@ import { catalogApi, type CatalogItem, type MotorType, type ChargeTemplate } fro
 import { customersApi } from '../../api/customers';
 import type { Customer } from '../../types';
 import { useToast } from '../../components/ui/Toast';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 
 interface QuotationLineItem {
   id: string;
@@ -263,18 +264,21 @@ export default function PricingBuilderPage() {
           {/* Customer Selection */}
           <div className="bg-white rounded-2xl shadow-[0_4px_20px_rgb(0,0,0,0.03)] border border-slate-100 p-6">
             <h2 className="text-lg font-semibold text-slate-900 mb-4">Customer Information</h2>
-            <select
-              value={customerId}
-              onChange={(e) => setCustomerId(e.target.value ? Number(e.target.value) : '')}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-[#2b5c8f]/20 text-sm"
-            >
-              <option value="">Select a customer...</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.full_name} ({c.phone || 'No phone'})
-                </option>
-              ))}
-            </select>
+            <SelectMenu
+              value={customerId === '' ? '' : String(customerId)}
+              options={customers.map((c) => ({
+                value: String(c.id),
+                label: c.full_name,
+                suffix: c.phone || 'No phone',
+              }))}
+              onChange={(value) => setCustomerId(value ? Number(value) : '')}
+              placeholder="Select a customer..."
+              ariaLabel="Customer"
+              searchable
+              searchPlaceholder="Search customers..."
+              showOptionSuffix
+              emptyMessage="No customers found"
+            />
           </div>
 
           {/* Line Items */}
@@ -297,17 +301,14 @@ export default function PricingBuilderPage() {
                   <div key={li.id} className="flex gap-3 items-end">
                     <div className="flex-1">
                       <label className="block text-xs text-slate-600 mb-1">Item</label>
-                      <select
-                        value={li.item_id}
-                        onChange={(e) => updateLineItem(li.id, 'item_id', Number(e.target.value))}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#2b5c8f]/20"
-                      >
-                        {items.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
+                      <SelectMenu
+                        value={li.item_id ? String(li.item_id) : ''}
+                        options={items.map((item) => ({ value: String(item.id), label: item.name }))}
+                        onChange={(value) => updateLineItem(li.id, 'item_id', Number(value))}
+                        placeholder="Select item"
+                        ariaLabel="Item"
+                        searchable={items.length > 8}
+                      />
                     </div>
                     <div className="w-20">
                       <label className="block text-xs text-slate-600 mb-1">Qty</label>
@@ -370,17 +371,13 @@ export default function PricingBuilderPage() {
                   <div key={m.id} className="flex gap-3 items-end">
                     <div className="flex-1">
                       <label className="block text-xs text-slate-600 mb-1">Motor Type</label>
-                      <select
-                        value={m.motor_id}
-                        onChange={(e) => updateMotor(m.id, 'motor_id', Number(e.target.value))}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#2b5c8f]/20"
-                      >
-                        {motorTypes.map((motor) => (
-                          <option key={motor.id} value={motor.id}>
-                            {motor.name}
-                          </option>
-                        ))}
-                      </select>
+                      <SelectMenu
+                        value={m.motor_id ? String(m.motor_id) : ''}
+                        options={motorTypes.map((motor) => ({ value: String(motor.id), label: motor.name }))}
+                        onChange={(value) => updateMotor(m.id, 'motor_id', Number(value))}
+                        placeholder="Select motor"
+                        ariaLabel="Motor Type"
+                      />
                     </div>
                     <div className="w-24">
                       <label className="block text-xs text-slate-600 mb-1">Area (m²)</label>
@@ -440,17 +437,13 @@ export default function PricingBuilderPage() {
                   <div key={c.id} className="flex gap-3 items-end">
                     <div className="flex-1">
                       <label className="block text-xs text-slate-600 mb-1">Charge Type</label>
-                      <select
-                        value={c.charge_id}
-                        onChange={(e) => updateCharge(c.id, 'charge_id', Number(e.target.value))}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#2b5c8f]/20"
-                      >
-                        {chargeTemplates.map((charge) => (
-                          <option key={charge.id} value={charge.id}>
-                            {charge.name}
-                          </option>
-                        ))}
-                      </select>
+                      <SelectMenu
+                        value={c.charge_id ? String(c.charge_id) : ''}
+                        options={chargeTemplates.map((charge) => ({ value: String(charge.id), label: charge.name }))}
+                        onChange={(value) => updateCharge(c.id, 'charge_id', Number(value))}
+                        placeholder="Select charge"
+                        ariaLabel="Charge Type"
+                      />
                     </div>
                     <div className="w-20">
                       <label className="block text-xs text-slate-600 mb-1">Qty</label>

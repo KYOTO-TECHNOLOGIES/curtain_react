@@ -5,6 +5,8 @@ import { permissionsApi } from '../../api/permissions';
 import type { Permission, CreatePermissionRequest, UpdatePermissionRequest } from '../../types';
 import Modal, { ConfirmModal } from '../../components/ui/Modal';
 import { useToast } from '../../components/ui/Toast';
+import { Pagination } from '../../components/ui/Pagination';
+import { useClientPagination } from '../../hooks/usePagination';
 
 export default function PermissionsPage() {
   const { showToast } = useToast();
@@ -77,6 +79,7 @@ export default function PermissionsPage() {
   };
 
   const filtered = permissions.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()));
+  const pagination = useClientPagination(filtered);
 
   return (
     <div className="space-y-6 animate-page-in">
@@ -97,7 +100,7 @@ export default function PermissionsPage() {
             type="text"
             placeholder="Search permissions..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); pagination.resetPage(); }}
             className="flex-1 bg-transparent outline-none text-slate-800 placeholder-slate-400/80 font-medium text-[16px]"
           />
         </div>
@@ -117,7 +120,7 @@ export default function PermissionsPage() {
               <tr><td colSpan={3} className="px-6 py-16 text-center"><Loader2 className="w-6 h-6 animate-spin text-slate-300 mx-auto" /></td></tr>
             ) : filtered.length === 0 ? (
               <tr><td colSpan={3} className="px-6 py-16 text-center text-slate-400">No permissions found</td></tr>
-            ) : filtered.map((p) => (
+            ) : pagination.pageItems.map((p) => (
               <tr key={p.id} className="hover:bg-slate-50/60 transition-colors">
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3">
@@ -137,6 +140,15 @@ export default function PermissionsPage() {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        totalCount={pagination.totalCount}
+        currentPage={pagination.currentPage}
+        pageSize={pagination.pageSize}
+        onPageChange={pagination.goToPage}
+        onPageSizeChange={pagination.setPageSize}
+        loading={loading}
+      />
 
       <Modal open={formOpen} onClose={() => setFormOpen(false)} title={editingPermission ? 'Edit Permission' : 'Create Permission'} maxWidth="max-w-md">
         <form onSubmit={handleSubmit} className="space-y-6">

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -56,5 +56,38 @@ export function usePagination(options?: UsePaginationOptions): UsePaginationRetu
     goToPage,
     setPageSize,
     resetPage,
+  };
+}
+
+interface UseClientPaginationReturn<T> extends UsePaginationReturn {
+  /** Total number of items being paginated */
+  totalCount: number;
+  /** Items for the current page only */
+  pageItems: T[];
+}
+
+/**
+ * Same pagination state/behaviour as `usePagination`, for lists the API returns
+ * in full (no limit/offset support). Slices locally and keeps the page in range
+ * when the list shrinks (e.g. after a delete or a filter change).
+ */
+export function useClientPagination<T>(items: T[], options?: UsePaginationOptions): UseClientPaginationReturn<T> {
+  const pagination = usePagination(options);
+  const { currentPage, pageSize, goToPage } = pagination;
+  const totalCount = items.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+
+  useEffect(() => {
+    if (currentPage > totalPages) goToPage(totalPages);
+  }, [currentPage, totalPages, goToPage]);
+
+  const offset = (safePage - 1) * pageSize;
+  return {
+    ...pagination,
+    currentPage: safePage,
+    offset,
+    totalCount,
+    pageItems: items.slice(offset, offset + pageSize),
   };
 }

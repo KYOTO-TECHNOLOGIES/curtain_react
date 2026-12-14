@@ -33,6 +33,8 @@ import {
 import { quotationsApi } from '../../api/quotations';
 import { useToast } from '../../components/ui/Toast';
 import { DatePicker } from '../../components/ui/DatePicker';
+import { SelectMenu } from '../../components/ui/SelectMenu';
+import { AREA_TYPE_SUGGESTIONS } from './hooks/useSurfaceTypes';
 import { AppointmentPicker } from '../../components/quotations/AppointmentPicker';
 import BuilderSurfaceCard from './components/BuilderSurfaceCard';
 import {
@@ -930,21 +932,23 @@ export default function QuotationBuilderPage() {
                             onClick={() => { setExpandedAreaId(area.tempId); setSelectedAreaForSurface(area.tempId); setShowAddSurfaceModal(true); }}>
                             <Plus size={16} aria-hidden="true" /> Add Surface
                           </button>
-                          <div className="qbc-area-type-field">
-                            <Home size={16} aria-hidden="true" />
-                            <select
-                              value={area.area_type}
-                              onChange={(event) => {
-                                const newAreas = [...areas];
-                                const index = newAreas.findIndex((item) => item.tempId === area.tempId);
-                                if (index !== -1) newAreas[index].area_type = event.target.value;
-                                setAreas(newAreas);
-                              }}
-                              aria-label={`Area type for ${areaTitle}`}
-                            >
-                              <option value={area.area_type}>{area.area_type}</option>
-                            </select>
-                          </div>
+                          <SelectMenu
+                            value={area.area_type}
+                            options={Array.from(new Set([area.area_type, ...AREA_TYPE_SUGGESTIONS].filter(Boolean))).map((type) => ({
+                              value: type,
+                              label: type,
+                              icon: <Home size={14} aria-hidden="true" />,
+                            }))}
+                            onChange={(value) => {
+                              const newAreas = [...areas];
+                              const index = newAreas.findIndex((item) => item.tempId === area.tempId);
+                              if (index !== -1) newAreas[index].area_type = value;
+                              setAreas(newAreas);
+                            }}
+                            ariaLabel={`Area type for ${areaTitle}`}
+                            className="qbc-area-type-select"
+                            menuClassName="qbc-area-type-menu"
+                          />
                           <button
                             type="button"
                             onClick={() => handleDeleteArea(area.tempId)}
