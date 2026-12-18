@@ -743,8 +743,8 @@ export default function QuotationDetailPage() {
         openingDirection={newSurfaceData.opening_direction}
         onOpeningDirectionChange={(opening_direction) => setNewSurfaceData({ ...newSurfaceData, opening_direction })}
         openingDirectionOptions={[
-          { value: 'one_way', label: 'One Way' },
           { value: 'two_way', label: 'Two Way' },
+          { value: 'one_way', label: 'One Way' },
         ]}
         specialRequirements={newSurfaceData.special_requirements}
         onSpecialRequirementsChange={(special_requirements) => setNewSurfaceData({ ...newSurfaceData, special_requirements })}

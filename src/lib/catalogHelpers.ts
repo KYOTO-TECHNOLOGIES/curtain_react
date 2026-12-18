@@ -46,7 +46,7 @@ export const FEATURE_METAS: FeatureMeta[] = [
   {
     key: 'charges',
     label: 'Control & Charges',
-    helper: 'Enables smart home (Alexa), manual, and add-on charges',
+    helper: 'Enables smart integration, manual, and add-on charges',
     icon: SlidersHorizontal,
   },
   {
@@ -156,7 +156,7 @@ export const KIND_METAS: Record<ChargeKind, KindMeta> = {
   },
   alexa: {
     kind: 'alexa',
-    label: 'Alexa',
+    label: 'Smart Integration',
     badgeClass: 'kind-pill--alexa',
     color: '#2563EB',
     bgColor: '#EFF6FF',

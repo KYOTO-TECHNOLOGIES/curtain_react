@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Banknote,
   CheckCircle2,
   ChevronDown,
   Layers3,
@@ -8,7 +7,6 @@ import {
   PanelTop,
   PlusSquare,
   Receipt,
-  Scissors,
   Settings2,
   StickyNote,
   Tag,
@@ -84,6 +82,16 @@ function getItemModelId(item: CatalogItem): number {
 
 function capitalizeDisplay(value: string) {
   return value ? `${value.charAt(0).toUpperCase()}${value.slice(1)}` : value;
+}
+
+/** Strip trailing/standalone "charge(s)" labels so breakdown rows show only item names. */
+function formatBreakdownItemName(value: string) {
+  return (
+    value
+      .replace(/\bcharges?\b/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim() || value.trim()
+  );
 }
 
 function Field({
@@ -431,7 +439,6 @@ export default function BuilderSurfaceCard({
 
   // Opening Direction Options
   const drawOptions: SelectOption[] = [
-    { value: 'one_way', label: '1 Way (One-way draw)' },
     {
       value: 'two_way',
       label: '2 Way (Split draw)',
@@ -440,6 +447,7 @@ export default function BuilderSurfaceCard({
       suffix: !allowDraw ? 'Locked' : undefined,
       tooltip: !allowDraw ? `Opening direction is locked to 1 way for ${workTypeName || 'this scope of work'}` : undefined,
     },
+    { value: 'one_way', label: '1 Way (One-way draw)' },
   ];
 
   // Catalog charge templates (set up in Catalog > Charges)
@@ -660,34 +668,10 @@ export default function BuilderSurfaceCard({
           </SurfaceSection>
 
           <div hidden={!workTypeId} className="scx-stack">
-            {/* ── 2. Materials & fabric ── */}
-            <SurfaceSection
-              id={`materials-heading-${safeId}`}
-              icon={Scissors}
-              tone="teal"
-              title="Materials & Fabric"
-              description="Catalog rate for the selected option and the fabrics used on this surface."
-              aside={<span className="scx-chip">AED {fabricTotal.toFixed(2)}</span>}
-            >
-              <div className="scx-grid scx-grid--2">
-                <PriceField id={`catalog-unit-price-${safeId}`} label={`Unit Rate (${unitLabel})`} hint={isB2B ? 'B2B quotation rate' : 'From catalog'} value={rateValue('fabric', baseFabricRate)} readOnly={!isB2B} onChange={(value) => updateRate('fabric', value)} error={fieldErrors.price_overrides || fieldErrors.unit_price_per_m2} />
-                <Field id={`fabric-total-${safeId}`} label="Fabric Total" hint={fabricFormula}>
-                  <div className="qbc-price-control bg-slate-50 border-slate-200">
-                    <span className="qbc-currency" aria-hidden="true">AED</span>
-                    <input
-                      id={`fabric-total-${safeId}`}
-                      type="text"
-                      readOnly
-                      value={fabricTotal.toFixed(2)}
-                      className="qbc-price-input bg-transparent font-semibold text-slate-600"
-                    />
-                  </div>
-                </Field>
-              </div>
-              <SurfaceFabricsEditor fabrics={fabricRows(surface.spec.fabrics, surface.spec.fabric_code)}
-                onUpdate={onUpdateFabrics} onPhotoUploaded={onPhotoUploaded} onPendingChange={onPhotoPendingChange}
-                error={fieldErrors.fabrics || fieldErrors.fabric_code} />
-            </SurfaceSection>
+            {/* ── 2. Fabrics ── */}
+            <SurfaceFabricsEditor fabrics={fabricRows(surface.spec.fabrics, surface.spec.fabric_code)}
+              onUpdate={onUpdateFabrics} onPhotoUploaded={onPhotoUploaded} onPendingChange={onPhotoPendingChange}
+              error={fieldErrors.fabrics || fieldErrors.fabric_code} />
 
             {/* ── 3. Operation & fittings ── */}
             {showOperation && (
@@ -709,7 +693,7 @@ export default function BuilderSurfaceCard({
                 {surface.spec.smart_integration && !allowCharges && (
                   <div className="catalog-notice--amber scx-notice">
                     <AlertTriangle size={15} />
-                    <span>Smart Integration (Alexa) is selected, but Control &amp; Charges are disabled for {workTypeName || 'this scope of work'}.</span>
+                    <span>Smart Integration is selected, but Control &amp; Charges are disabled for {workTypeName || 'this scope of work'}.</span>
                   </div>
                 )}
                 {surface.spec.pelmet_enabled && !allowPelmet && (
@@ -871,7 +855,7 @@ export default function BuilderSurfaceCard({
                                   }
                               )
                             }
-                            label="Smart Integration (Alexa)"
+                            label="Smart Integration"
                             icon={Mic}
                           />
                         )}
@@ -888,13 +872,13 @@ export default function BuilderSurfaceCard({
                                 className="qbc-input"
                               />
                             </Field>
-                            <Field id={`alexa-price-${safeId}`} label="Alexa Option" error={fieldErrors.alexa_unit_price}>
+                            <Field id={`alexa-price-${safeId}`} label="Smart Integration Option" error={fieldErrors.alexa_unit_price}>
                               <SelectMenu
                                 id={`alexa-price-${safeId}`}
                                 value={alexaCharge ? String(alexaCharge.id) : ''}
                                 options={chargeOptions('alexa')}
                                 onChange={(value) => setSingleCharge('alexa', Number(value))}
-                                ariaLabel="Alexa Option"
+                                ariaLabel="Smart Integration Option"
                                 showOptionSuffix
                               />
                             </Field>
@@ -959,37 +943,6 @@ export default function BuilderSurfaceCard({
                   </div>
                 )}
 
-                {/* Catalog-driven charge breakdown */}
-                <dl className="scx-breakdown" aria-label="Control and charge breakdown">
-                  <div>
-                    <dt>
-                      {isMotorized ? 'Motorized control charge' : 'Manual control charge'}
-                      {controlCharge && <span> (AED {pricingRate(surface.spec, `charge:${controlCharge.id}`, controlCharge.price, isB2B).toFixed(2)} {chargeUnitText(controlCharge)})</span>}
-                    </dt>
-                    <dd className={controlCharge ? '' : 'is-muted'}>{controlCharge ? `AED ${money(controlChargeTotal)}` : 'Not set in catalog'}</dd>
-                  </div>
-                  {isMotorized && (
-                    <div>
-                      <dt>Motor{selectedMotor ? ` (${selectedMotor.name})` : ''}</dt>
-                      <dd>AED {money(motorUnitTotal)}</dd>
-                    </div>
-                  )}
-                  {isMotorized && surface.spec.smart_integration && (
-                    <div>
-                      <dt>Alexa ({surface.spec.alexa_quantity} × AED {Number(surface.spec.alexa_unit_price || 0).toFixed(2)})</dt>
-                      <dd>AED {money(alexaTotal)}</dd>
-                    </div>
-                  )}
-                  {allowPelmet && surface.spec.pelmet_enabled && (
-                    <div>
-                      <dt>
-                        Pelmet charge
-                        {pelmetCharge && <span> (AED {pricingRate(surface.spec, `charge:${pelmetCharge.id}`, pelmetCharge.price, isB2B).toFixed(2)} per m)</span>}
-                      </dt>
-                      <dd>AED {money(pelmetTotal)}</dd>
-                    </div>
-                  )}
-                </dl>
               </SurfaceSection>
             )}
 
@@ -1036,28 +989,7 @@ export default function BuilderSurfaceCard({
               </SurfaceSection>
             )}
 
-            {/* ── 5. Pricing ── */}
-            <SurfaceSection
-              id={`pricing-heading-${safeId}`}
-              icon={Banknote}
-              tone="emerald"
-              title="Pricing"
-              description={isB2B ? 'Edit rates for this quotation. Catalog prices stay the same.' : 'Rates are taken from the catalog automatically.'}
-              aside={isB2B ? <span className="scx-chip scx-chip--b2b">B2B rates</span> : undefined}
-            >
-              <div className="scx-grid scx-grid--2">
-                <PriceField id={`surface-price-${safeId}`} label="Fabric Amount" value={fabricTotal.toFixed(2)} readOnly />
-                {isMotorized && <PriceField id={`motor-price-${safeId}`} label={`Motor Rate (${surface.spec.motor_pricing_unit === 'unit' ? 'flat per motor' : 'per m²'})`} value={rateValue('motor', selectedMotor?.price_per_m2 ?? surface.spec.motor_price_per_unit)} readOnly={!isB2B} onChange={(value) => updateRate('motor', value)} error={fieldErrors.price_overrides || fieldErrors.motor_price_per_unit} />}
-                {isB2B && pricing.lines.filter((line) => line.kind !== 'other').map((line) => (
-                  <PriceField key={line.id} id={`charge-rate-${safeId}-${line.id}`} label={`${line.name} Rate`} value={rateValue(`charge:${line.id}`, charges.find((charge) => charge.id === line.id)?.price ?? line.price ?? 0)} onChange={(value) => updateRate(`charge:${line.id}`, value)} error={fieldErrors.price_overrides} />
-                ))}
-                {isB2B && surface.spec.smart_integration && !alexaCharge && <PriceField id={`legacy-alexa-${safeId}`} label="Alexa Unit Rate" value={rateValue('alexa', surface.spec.alexa_unit_price)} onChange={(value) => updateRate('alexa', value)} />}
-                {isB2B && surface.spec.pelmet_enabled && !pelmetCharge && <PriceField id={`legacy-pelmet-${safeId}`} label="Pelmet Rate (per m)" value={rateValue('pelmet', surface.spec.pelmet_price_per_metre)} onChange={(value) => updateRate('pelmet', value)} />}
-              </div>
-              {isB2B && Object.keys(surface.spec.price_overrides || {}).length > 0 && <button type="button" className="qbc-rate-reset" onClick={() => onUpdateSpec({ price_overrides: {} })}>Reset to catalog rates</button>}
-            </SurfaceSection>
-
-            {/* ── 6. Notes ── */}
+            {/* ── 5. Notes ── */}
             <SurfaceSection
               id={`notes-heading-${safeId}`}
               icon={StickyNote}
@@ -1076,6 +1008,109 @@ export default function BuilderSurfaceCard({
                 />
               </Field>
             </SurfaceSection>
+
+            {/* Catalog-driven surface price breakdown */}
+            <dl className="scx-breakdown" aria-label="Surface price breakdown">
+              <div>
+                <dt>
+                  {[selectedModel?.name, selectedItem?.name].filter(Boolean).map(String).map(formatBreakdownItemName).join(' · ') || 'Fabric'}
+                  {(selectedItem || fabricTotal > 0) && (
+                    <span> ({fabricFormula.replace(/\s+/g, ' ').trim()})</span>
+                  )}
+                </dt>
+                <dd className={selectedItem || fabricTotal > 0 ? '' : 'is-muted'}>
+                  AED {money(fabricTotal)}
+                </dd>
+              </div>
+              {(allowMotor || allowCharges || Boolean(controlCharge) || controlChargeTotal > 0) && (
+                <div>
+                  <dt>
+                    {controlCharge
+                      ? formatBreakdownItemName(controlCharge.name)
+                      : isMotorized
+                        ? 'Motorized control'
+                        : 'Manual control'}
+                    {controlCharge && (
+                      <span>
+                        {' '}
+                        (AED {pricingRate(surface.spec, `charge:${controlCharge.id}`, controlCharge.price, isB2B).toFixed(2)} {chargeUnitText(controlCharge)})
+                      </span>
+                    )}
+                  </dt>
+                  <dd className={controlCharge ? '' : 'is-muted'}>
+                    {controlCharge ? `AED ${money(controlChargeTotal)}` : 'Not set in catalog'}
+                  </dd>
+                </div>
+              )}
+              {isMotorized && (
+                <div>
+                  <dt>
+                    Motor{selectedMotor ? ` (${formatBreakdownItemName(selectedMotor.name)})` : ''}
+                    {selectedMotor && (
+                      <span>
+                        {' '}
+                        ({surface.spec.motor_quantity ?? 1} × {surface.spec.motor_pricing_unit === 'unit' ? 'flat' : `${areaM2} m²`} × AED {pricingRate(surface.spec, 'motor', selectedMotor.price_per_m2, isB2B).toFixed(2)})
+                      </span>
+                    )}
+                  </dt>
+                  <dd className={selectedMotor ? '' : 'is-muted'}>
+                    {selectedMotor ? `AED ${money(motorUnitTotal)}` : 'Not selected'}
+                  </dd>
+                </div>
+              )}
+              {isMotorized && surface.spec.smart_integration && (
+                <div>
+                  <dt>
+                    {formatBreakdownItemName(alexaCharge?.name || 'Smart Integration')}
+                    <span>
+                      {' '}
+                      ({surface.spec.alexa_quantity ?? 0} × AED {pricingRate(surface.spec, alexaCharge ? `charge:${alexaCharge.id}` : 'alexa', alexaCharge?.price ?? surface.spec.alexa_unit_price, isB2B).toFixed(2)})
+                    </span>
+                  </dt>
+                  <dd>AED {money(alexaTotal)}</dd>
+                </div>
+              )}
+              {allowPelmet && surface.spec.pelmet_enabled && (
+                <div>
+                  <dt>
+                    {formatBreakdownItemName(pelmetCharge?.name || 'Pelmet')}
+                    <span>
+                      {' '}
+                      ({Number(((Number(surface.spec.pelmet_width_cm) || 0) / 100).toFixed(2))} m × AED {pricingRate(surface.spec, pelmetCharge ? `charge:${pelmetCharge.id}` : 'pelmet', pelmetCharge?.price ?? surface.spec.pelmet_price_per_metre, isB2B).toFixed(2)} per m)
+                    </span>
+                  </dt>
+                  <dd>AED {money(pelmetTotal)}</dd>
+                </div>
+              )}
+              {pricing.lines
+                .filter((line) => line.kind === 'other')
+                .map((line) => (
+                  <div key={line.id}>
+                    <dt>
+                      {formatBreakdownItemName(line.name || 'Add-on')}
+                      <span>
+                        {' '}
+                        ({Number(line.billable_quantity ?? 0).toFixed(2)}{' '}
+                        {line.unit === 'flat'
+                          ? Number(line.billable_quantity ?? 0) === 1
+                            ? 'unit'
+                            : 'units'
+                          : line.unit === 'm2'
+                            ? 'm²'
+                            : 'm'}{' '}
+                        × AED {Number(line.price ?? 0).toFixed(2)})
+                      </span>
+                    </dt>
+                    <dd>AED {money(Number(line.total ?? 0))}</dd>
+                  </div>
+                ))}
+              {!pricing.lines.some((line) => line.kind === 'other') && Number(surface.spec.addon_amount) > 0 && (
+                <div>
+                  <dt>{formatBreakdownItemName(surface.spec.addon_label || 'Add-on')}</dt>
+                  <dd>AED {money(Number(surface.spec.addon_amount))}</dd>
+                </div>
+              )}
+            </dl>
 
             {/* Total Row */}
             {showTotal && <div className={`qbc-total-row scx-total${isPulsing ? ' is-pulsing' : ''}`} aria-live="off">
