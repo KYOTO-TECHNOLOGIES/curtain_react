@@ -210,7 +210,7 @@ async function quotationSelections(delayedEndpoint) {
     for (const [label, text] of [
       ['Scope of Work', 'Curtains'], ['Style', 'Wave'], ['Option', 'Premium Sheer'], ['Control', 'Motorized'],
       ['Control Charge', 'Motorized Control'], ['Motor Type', 'Premium Motor'], ['Motor Price Basis', 'Per motor'],
-      ['Opening Direction', '2 Way'], ['Alexa Option', 'Premium Alexa'], ['Pelmet Option', 'Premium Pelmet'],
+      ['Opening Direction', '2 Way'], ['Smart Integration Option', 'Premium Alexa'], ['Pelmet Option', 'Premium Pelmet'],
     ]) await selectedText(card.getByRole('combobox', { name: label, exact: true }), text);
     await choose(page, card.getByRole('combobox', { name: 'Scope of Work', exact: true }), 'Curtains');
     await choose(page, card.getByRole('combobox', { name: 'Style', exact: true }), 'Wave');
@@ -487,7 +487,9 @@ async function flatScopePricing() {
       const card = page.locator('.qbc-surface-card').nth(index);
       await choose(page, card.getByRole('combobox', { name: 'Scope of Work', exact: true }), 'Sofa');
       await selectedText(card.getByRole('combobox', { name: 'Option', exact: true }), 'Sofa option');
-      assert.equal(await card.getByRole('spinbutton', { name: /^Unit Rate \(flat\)/ }).inputValue(), '125');
+      const fabricBreakdown = card.getByLabel('Surface price breakdown').locator('div').filter({ has: page.locator('dt', { hasText: 'Sofa style · Sofa option' }) });
+      await fabricBreakdown.getByText('(1 × AED 125.00)', { exact: true }).waitFor();
+      assert.equal((await fabricBreakdown.locator('dd').innerText()).trim(), 'AED 125.00');
       await card.locator('.qbc-total-value strong').filter({ hasText: '125.00' }).waitFor();
     }
     await page.getByRole('button', { name: 'Save Quotation', exact: true }).click();
