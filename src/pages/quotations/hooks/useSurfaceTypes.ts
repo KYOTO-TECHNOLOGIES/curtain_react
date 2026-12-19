@@ -26,8 +26,8 @@ export const SURFACE_TYPE_OPTIONS: SurfaceTypeOption[] = [
 ];
 
 export const OPENING_DIRECTION_OPTIONS: SurfaceTypeOption[] = [
-  { value: 'one_way', label: '1 Way (One-way draw)' },
   { value: 'two_way', label: '2 Way (Split draw)' },
+  { value: 'one_way', label: '1 Way (One-way draw)' },
 ];
 
 const VALID_SURFACE_TYPES = new Set(SURFACE_TYPE_OPTIONS.map((option) => option.value));

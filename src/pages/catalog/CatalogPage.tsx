@@ -49,6 +49,8 @@ import Modal, { ConfirmModal } from '../../components/ui/Modal';
 import { FormInput } from '../../components/ui/FormInput';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { SelectMenu, type SelectOption } from '../../components/ui/SelectMenu';
+import { Pagination } from '../../components/ui/Pagination';
+import { useClientPagination } from '../../hooks/usePagination';
 import './CatalogPage.css';
 
 type TabType = 'work-types' | 'models' | 'items' | 'motors' | 'charges';
@@ -270,8 +272,8 @@ export default function CatalogPage() {
 
   const tabColumns: Record<TabType, string[]> = {
     'work-types': ['id', 'name', 'pricing_unit', 'features', 'includes'],
-    models: ['id', 'work_type_name', 'name'],
-    items: ['id', 'image', 'work_type_name', 'model_name', 'name', 'price_per_unit'],
+    models: ['id', 'name', 'work_type_name'],
+    items: ['id', 'name', 'image', 'work_type_name', 'model_name', 'price_per_unit'],
     motors: ['id', 'name', 'price_per_m2', 'used_by'],
     charges: ['id', 'name', 'kind', 'unit', 'price', 'description'],
   };
@@ -285,6 +287,13 @@ export default function CatalogPage() {
   };
 
   const dataArray = tabData[activeTab];
+  const catalogPagination = useClientPagination(dataArray);
+  const { resetPage: resetCatalogPage } = catalogPagination;
+
+  // Back to page 1 whenever the tab, search or charge filters change
+  useEffect(() => {
+    resetCatalogPage();
+  }, [activeTab, debouncedSearch, chargeKindFilter, chargeUnitFilter, resetCatalogPage]);
   const columns = tabColumns[activeTab];
   const primaryColumn = activeTab === 'items' ? 'model_name' : 'name';
 
@@ -323,7 +332,7 @@ export default function CatalogPage() {
   const previewPrice = String(formData.price_per_unit ?? '');
   const previewPriceText = previewPrice ? formatMoney(previewPrice) : '0.00';
 
-  // Option image handling (only when the scope of work has "Item Images" enabled)
+  // Option image handling (only when the scope of work has "Option Images" enabled)
   const itemWorkTypeId = Number(formData.work_type ?? previewModel?.work_type ?? 0);
   const itemWorkType = workTypes.find((scope) => Number(scope.id) === itemWorkTypeId);
   const itemImagesEnabled = Boolean(itemWorkType?.features?.images);
@@ -886,7 +895,7 @@ export default function CatalogPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {dataArray.map((item, rowIndex) => (
+                    {catalogPagination.pageItems.map((item, rowIndex) => (
                       <tr
                         key={`${activeTab}-${item.id}`}
                         className="catalog__row"
@@ -1041,11 +1050,14 @@ export default function CatalogPage() {
           </>
         )}
 
-        <footer className="catalog__footer">
-          <span>
-            Showing <strong>{dataArray.length ? '1' : '0'}{dataArray.length > 1 ? `-${dataArray.length}` : ''}</strong> of <strong>{dataArray.length}</strong>
-          </span>
-        </footer>
+        <Pagination
+          totalCount={catalogPagination.totalCount}
+          currentPage={catalogPagination.currentPage}
+          pageSize={catalogPagination.pageSize}
+          onPageChange={catalogPagination.goToPage}
+          onPageSizeChange={catalogPagination.setPageSize}
+          loading={tabLoading[activeTab]}
+        />
       </div>
     );
   };
@@ -1332,7 +1344,7 @@ export default function CatalogPage() {
               ) : (
                 <p className="catalog-item-image-hint">
                   {itemWorkTypeId
-                    ? 'Turn on “Item Images” for this scope of work to upload option images.'
+                    ? 'Turn on “Option Images” for this scope of work to upload option images.'
                     : 'Choose a scope of work first.'}
                 </p>
               )}

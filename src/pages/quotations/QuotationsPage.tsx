@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { quotationsApi } from '../../api/quotations';
 import { useToast } from '../../components/ui/Toast';
 import Modal from '../../components/ui/Modal';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { StatusSummary, QUOTATION_STATUS_CONFIGS } from '../../components/appointments/StatusSummary';
 import { QuotationPageHeader } from '../../components/quotations/QuotationPageHeader';
 import { QuotationFilterBar } from '../../components/quotations/QuotationFilterBar';
@@ -180,10 +181,16 @@ export default function QuotationsPage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Quote Type *</label>
-              <select required value={form.quote_type} onChange={(e) => setForm({ ...form, quote_type: e.target.value })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-[#2b5c8f]/20 transition-all text-sm">
-                <option value="b2c">B2C (Retail)</option>
-                <option value="b2b">B2B (Business)</option>
-              </select>
+              <SelectMenu
+                value={form.quote_type}
+                options={[
+                  { value: 'b2c', label: 'B2C (Retail)' },
+                  { value: 'b2b', label: 'B2B (Business)' },
+                ]}
+                onChange={(value) => setForm({ ...form, quote_type: value })}
+                ariaLabel="Quote Type"
+                required
+              />
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Scope of Work ID *</label>

@@ -2,9 +2,9 @@
  * Catalog helpers for Work-Type ↔ Motor / Charge integration.
  *
  * All five feature keys guaranteed by the backend contract:
- *   motor   – "Motor / Control Types"
+ *   motor   – "Motors"
  *   charges – "Control & Charges"
- *   images  – "Item Images"
+ *   images  – "Option Images"
  *   draw    – "Opening Direction (1 way / 2 way)"
  *   pelmet  – "Pelmet (per metre)"
  */
@@ -39,19 +39,19 @@ export interface FeatureMeta {
 export const FEATURE_METAS: FeatureMeta[] = [
   {
     key: 'motor',
-    label: 'Motor / Control Types',
+    label: 'Motors',
     helper: 'Enables motorization options and motor catalog selections',
     icon: Zap,
   },
   {
     key: 'charges',
     label: 'Control & Charges',
-    helper: 'Enables smart home (Alexa), manual, and add-on charges',
+    helper: 'Enables smart integration, manual, and add-on charges',
     icon: SlidersHorizontal,
   },
   {
     key: 'images',
-    label: 'Item Images',
+    label: 'Option Images',
     helper: 'Displays catalog and fabric reference photos',
     icon: ImageIcon,
   },
@@ -156,7 +156,7 @@ export const KIND_METAS: Record<ChargeKind, KindMeta> = {
   },
   alexa: {
     kind: 'alexa',
-    label: 'Alexa',
+    label: 'Smart Integration',
     badgeClass: 'kind-pill--alexa',
     color: '#2563EB',
     bgColor: '#EFF6FF',

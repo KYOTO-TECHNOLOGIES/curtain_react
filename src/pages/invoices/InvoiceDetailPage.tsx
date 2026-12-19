@@ -13,6 +13,7 @@ import {
 import { invoicesApi } from '../../api/invoices';
 import { useToast } from '../../components/ui/Toast';
 import Modal from '../../components/ui/Modal';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { paymentSchema, type PaymentFormValues } from '../../lib/validationSchemas';
 import type { InvoiceListItem } from '../../types';
 import { LogPaymentModal } from '../../components/invoices/LogPaymentModal';
@@ -280,16 +281,17 @@ export default function InvoiceDetailPage() {
       <Modal open={sendModalOpen} onClose={() => setSendModalOpen(false)} title="Send Invoice">
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">Send via</label>
-            <select
+            <span className="block text-sm font-medium text-slate-700 mb-1.5">Send via</span>
+            <SelectMenu
               value={sendVia}
-              onChange={(e) => setSendVia(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-[#2b5c8f]/20 focus:border-[#2b5c8f]/40 transition-all text-sm"
-            >
-              <option value="email">Email</option>
-              <option value="whatsapp">WhatsApp</option>
-              <option value="sms">SMS</option>
-            </select>
+              options={[
+                { value: 'email', label: 'Email' },
+                { value: 'whatsapp', label: 'WhatsApp' },
+                { value: 'sms', label: 'SMS' },
+              ]}
+              onChange={setSendVia}
+              ariaLabel="Send via"
+            />
           </div>
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={() => setSendModalOpen(false)} className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-medium text-sm hover:bg-slate-50 transition-colors">Cancel</button>

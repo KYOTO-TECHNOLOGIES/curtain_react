@@ -8,7 +8,6 @@ import {
   FileText, 
   Package, 
   Search,
-  ChevronDown,
   RotateCcw
 } from 'lucide-react';
 import type { RootState } from '../store';
@@ -18,6 +17,7 @@ import { quotationsApi } from '../api/quotations';
 import { ordersApi } from '../api/orders';
 import { invoicesApi } from '../api/invoices';
 import { StatCard } from '../components/ui/StatCard';
+import { SelectMenu } from '../components/ui/SelectMenu';
 
 export default function DashboardPage() {
   const [showFilters, setShowFilters] = useState(false);
@@ -113,24 +113,21 @@ export default function DashboardPage() {
 
           {/* Date Range Select */}
           <div className="flex flex-col">
-            <label className="block text-[13px] font-semibold text-[#334155] mb-1.5 cursor-pointer">
+            <span className="block text-[13px] font-semibold text-[#334155] mb-1.5">
               Timeline Period
-            </label>
-            <div className="relative flex items-center group">
-              <Calendar className="w-4.5 h-4.5 text-[#94A3B8] absolute left-4 pointer-events-none group-focus-within:text-[#0B1B33] transition-colors" />
-              <select 
-                value={dateRange}
-                onChange={(e) => setDateRange(e.target.value)}
-                className="w-full h-11 pl-11 pr-9 bg-white border border-[#E2E8F0] hover:border-[#CBD5E1] focus:border-[#2A5FA8] focus:ring-4 focus:ring-[#2A5FA8]/16 rounded-[14px] text-[14.5px] font-medium text-[#0B1B33] shadow-[0_1px_2px_rgba(10,18,32,0.04),0_4px_12px_-4px_rgba(10,18,32,0.06)] outline-none appearance-none cursor-pointer transition-all"
-              >
-                <option value="Today">Today's Data</option>
-                <option value="This Week">This Week</option>
-                <option value="This Month">This Month</option>
-                <option value="This Quarter">This Quarter</option>
-                <option value="Year to Date">Year to Date (YTD)</option>
-              </select>
-              <ChevronDown className="w-4 h-4 text-[#94A3B8] absolute right-3.5 pointer-events-none" />
-            </div>
+            </span>
+            <SelectMenu
+              value={dateRange}
+              options={[
+                { value: 'Today', label: "Today's Data", icon: <Calendar size={14} aria-hidden="true" /> },
+                { value: 'This Week', label: 'This Week', icon: <Calendar size={14} aria-hidden="true" /> },
+                { value: 'This Month', label: 'This Month', icon: <Calendar size={14} aria-hidden="true" /> },
+                { value: 'This Quarter', label: 'This Quarter', icon: <Calendar size={14} aria-hidden="true" /> },
+                { value: 'Year to Date', label: 'Year to Date (YTD)', icon: <Calendar size={14} aria-hidden="true" /> },
+              ]}
+              onChange={setDateRange}
+              ariaLabel="Timeline Period"
+            />
           </div>
 
           {/* Quick Actions */}

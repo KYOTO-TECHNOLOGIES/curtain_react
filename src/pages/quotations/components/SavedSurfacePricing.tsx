@@ -13,7 +13,7 @@ export default function SavedSurfacePricing({ spec }: { spec: Partial<SurfaceSpe
         {lines.filter((line) => line.kind !== 'other').map((line) => row(`${line.name} · ${Number(line.billable_quantity ?? line.quantity).toLocaleString('en-AE', { maximumFractionDigits: 4 })} ${line.kind === 'alexa' || line.unit === 'flat' ? 'units' : line.unit === 'm2' ? 'm²' : 'm'} × AED ${formatMoney(line.price)}`, line.total, String(line.id)))}
         {lines.length === 0 && <>
           {Number(spec.manual_control_total) > 0 && row('Control charge', spec.manual_control_total)}
-          {spec.smart_integration && row(`Alexa (${spec.alexa_quantity ?? 0} units)`, spec.alexa_total)}
+          {spec.smart_integration && row(`Smart Integration (${spec.alexa_quantity ?? 0} units)`, spec.alexa_total)}
           {spec.pelmet_enabled && row(`Pelmet (${Number(spec.pelmet_width_cm || 0) / 100} m)`, spec.pelmet_total)}
         </>}
       </dl>

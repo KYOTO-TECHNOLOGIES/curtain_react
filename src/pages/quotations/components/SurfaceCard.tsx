@@ -231,8 +231,8 @@ export default function SurfaceCard({
     ];
 
     const openingOptions = [
-      { value: 'one_way', label: '1 Way (One-way draw)' },
       { value: 'two_way', label: '2 Way (Split draw)' },
+      { value: 'one_way', label: '1 Way (One-way draw)' },
     ];
 
     return (
@@ -508,7 +508,7 @@ export default function SurfaceCard({
                   }}
                   className="w-4 h-4 rounded border-slate-300 text-[#2F5D8F] focus:ring-[#2F5D8F]"
                 />
-                <span className="text-xs font-semibold text-slate-700">Smart (Alexa)</span>
+                <span className="text-xs font-semibold text-slate-700">Smart Integration</span>
               </label>
               <label className="flex items-center gap-2.5 p-3 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-slate-300 transition-colors">
                 <input
@@ -538,7 +538,7 @@ export default function SurfaceCard({
             {spec.smart_integration && (
               <div className="grid grid-cols-2 gap-3 mt-3">
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Alexa Qty</label>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Smart Integration Qty</label>
                   <input
                     type="number"
                     min="0"
@@ -548,12 +548,12 @@ export default function SurfaceCard({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Alexa Option</label>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Smart Integration Option</label>
                   <SelectMenu
                     value={alexaCharge ? String(alexaCharge.id) : ''}
                     options={chargeOptions('alexa')}
                     onChange={(val) => setSingleCharge('alexa', Number(val))}
-                    ariaLabel="Alexa Option"
+                    ariaLabel="Smart Integration Option"
                     showOptionSuffix
                   />
                 </div>

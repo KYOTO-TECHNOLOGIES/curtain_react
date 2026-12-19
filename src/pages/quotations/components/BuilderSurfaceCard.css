@@ -133,8 +133,21 @@
   border-top: 1px solid var(--scx-border);
 }
 
-.qbc-surface-card.scx .scx-stack > .scx-section:first-child {
+.qbc-surface-card.scx .scx-stack > .scx-section:first-child,
+.qbc-surface-card.scx .scx-stack > .surface-fabrics:first-child {
   margin-top: 18px;
+}
+
+.qbc-surface-card.scx .scx-stack > .surface-fabrics {
+  padding: 16px 0;
+  border-top: 1px solid var(--scx-border);
+}
+
+.qbc-surface-card.scx .surface-fabric-fields input.qbc-input {
+  min-height: 36px;
+  height: 36px;
+  padding: 0 11px;
+  font-size: 13.5px;
 }
 
 /* Primary (product selection) block is emphasised as a soft panel */
@@ -195,6 +208,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
+}
+
+.qbc-surface-card.scx .scx-section-body > .surface-fabrics:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 /* Section tones */
@@ -538,7 +557,9 @@
 }
 
 .qbc-surface-card.scx .scx-breakdown dt {
+  min-width: 0;
   color: var(--scx-text);
+  overflow-wrap: anywhere;
 }
 
 .qbc-surface-card.scx .scx-breakdown dt span {
@@ -546,6 +567,7 @@
 }
 
 .qbc-surface-card.scx .scx-breakdown dd {
+  flex-shrink: 0;
   margin: 0;
   color: var(--scx-ink);
   font-weight: 650;
@@ -619,13 +641,17 @@
 }
 
 /* ── Total ──────────────────────────────────────────────────────────────── */
+.qbc-surface-card.scx .scx-stack > .scx-breakdown {
+  margin-bottom: 8px;
+}
+
 .qbc-surface-card.scx .scx-total {
   margin-top: 4px;
   border-radius: 14px;
 }
 
 /* ── Responsive ─────────────────────────────────────────────────────────── */
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .qbc-surface-card.scx .scx-flow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -700,6 +726,35 @@
 
   .qbc-surface-card.scx .scx-selected-rate {
     grid-column: 2;
+  }
+
+  .qbc-surface-card.scx .scx-addon > label {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+}
+
+@media (max-width: 559px) {
+  .qbc-surface-card.scx .qbc-surface-header {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 10px 12px;
+    padding: 12px;
+  }
+
+  .qbc-surface-card.scx .qbc-surface-title-block {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .qbc-surface-card.scx .qbc-surface-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: center;
+  }
+
+  .qbc-surface-card.scx .scx-accessory-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

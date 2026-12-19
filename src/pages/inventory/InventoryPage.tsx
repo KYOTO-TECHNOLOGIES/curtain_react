@@ -39,6 +39,7 @@ import { InventoryMovementsTable } from '../../components/inventory/InventoryMov
 import SupplierModal from '../../components/inventory/SupplierModal';
 import { StaffAssignmentPicker } from '../../components/appointments/StaffAssignmentPicker';
 import { Pagination } from '../../components/ui/Pagination';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { usePagination } from '../../hooks/usePagination';
 import '../../components/appointments/FilterBar.css';
 import { COLUMN_FILTER_CONFIG, INVENTORY_CATEGORIES as CATEGORIES } from '../../components/ui/filterConfig.js';
@@ -1175,10 +1176,15 @@ export default function InventoryPage() {
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
               Select Item *
             </label>
-            <select
-              value={reorderForm.item}
-              onChange={(e) => {
-                const id = Number(e.target.value);
+            <SelectMenu
+              value={reorderForm.item ? String(reorderForm.item) : ''}
+              options={items.map((i) => ({
+                value: String(i.id),
+                label: `${i.sku} — ${i.name}`,
+                suffix: `On hand: ${formatQty(i.quantity_on_hand)} ${i.unit}`,
+              }))}
+              onChange={(value) => {
+                const id = Number(value);
                 const selected = items.find((i) => i.id === id);
                 setReorderForm({
                   ...reorderForm,
@@ -1187,15 +1193,13 @@ export default function InventoryPage() {
                   supplier: selected?.supplier || null,
                 });
               }}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2F5D8F]/20 focus:border-[#2F5D8F] transition-all bg-white"
-            >
-              <option value={0}>Choose a stock item...</option>
-              {items.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.sku} — {i.name} (On Hand: {formatQty(i.quantity_on_hand)} {i.unit})
-                </option>
-              ))}
-            </select>
+              placeholder="Choose a stock item..."
+              ariaLabel="Select Item"
+              searchable
+              searchPlaceholder="Search by SKU or name..."
+              showOptionSuffix
+              emptyMessage="No stock items found"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -1218,18 +1222,16 @@ export default function InventoryPage() {
               <label className="block text-xs font-bold text-slate-700 mb-1.5">
                 Supplier Vendor
               </label>
-              <select
-                value={reorderForm.supplier ?? ''}
-                onChange={(e) => setReorderForm({ ...reorderForm, supplier: e.target.value ? Number(e.target.value) : null })}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold outline-none focus:ring-2 focus:ring-[#2F5D8F]/20 focus:border-[#2F5D8F] transition-all bg-white"
-              >
-                <option value="">None / Open Supplier</option>
-                {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+              <SelectMenu
+                value={reorderForm.supplier != null ? String(reorderForm.supplier) : ''}
+                options={[
+                  { value: '', label: 'None / Open Supplier' },
+                  ...suppliers.map((s) => ({ value: String(s.id), label: s.name })),
+                ]}
+                onChange={(value) => setReorderForm({ ...reorderForm, supplier: value ? Number(value) : null })}
+                placeholder="None / Open Supplier"
+                ariaLabel="Supplier Vendor"
+              />
             </div>
           </div>
 

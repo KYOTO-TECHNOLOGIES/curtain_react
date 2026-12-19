@@ -5,6 +5,7 @@ import { appointmentsApi } from '../../api/appointments';
 import { customersApi } from '../../api/customers';
 import { usersApi } from '../../api/users';
 import Modal from '../../components/ui/Modal';
+import { SelectMenu } from '../../components/ui/SelectMenu';
 import { useToast } from '../../components/ui/Toast';
 import type { AppointmentListItem, CreateAppointmentRequest, User } from '../../types';
 import { isAssignableStaff } from '../../types';
@@ -451,12 +452,18 @@ export default function AppointmentsPage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Job Type *</label>
-              <select required value={form.job_type} onChange={(e) => setForm({ ...form, job_type: e.target.value as any })} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-[#2b5c8f]/20 transition-all text-sm">
-                <option value="measurement">Measurement</option>
-                <option value="installation">Installation</option>
-                <option value="consultation">Consultation</option>
-                <option value="repair">Repair</option>
-              </select>
+              <SelectMenu
+                value={form.job_type ?? ''}
+                options={[
+                  { value: 'measurement', label: 'Measurement' },
+                  { value: 'installation', label: 'Installation' },
+                  { value: 'consultation', label: 'Consultation' },
+                  { value: 'repair', label: 'Repair' },
+                ]}
+                onChange={(value) => setForm({ ...form, job_type: value as any })}
+                ariaLabel="Job Type"
+                required
+              />
             </div>
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-slate-700 mb-1.5">Location Address *</label>

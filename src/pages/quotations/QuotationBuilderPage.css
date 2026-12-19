@@ -3515,3 +3515,276 @@
 /* ── Option images in builder ───────────────────── */
 .qbc-option-thumb { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; border: 1px solid #e2e8f0; display: block; }
 .qbc-option-preview { margin-top: 8px; width: 100%; max-width: 160px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid #e2e8f0; display: block; }
+
+/* ==========================================================================
+   Responsive layout across desktop, tablet & mobile
+   ========================================================================== */
+.quotation-builder-page,
+.quotation-builder-content,
+.qb-card,
+.qb-drafting-layout,
+.qb-drafting-layout > *,
+.qbc-area-card,
+.qbc-area-panel,
+.qbc-area-panel-inner {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.quotation-builder-content {
+  padding: 8px 0 96px;
+}
+
+.qb-assignee {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.qbc-configuration-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 16px;
+}
+
+.qbc-configuration-heading {
+  flex: 1 1 260px;
+  min-width: 240px;
+}
+
+.qbc-configuration-tools {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(15, 23, 42, 0.05);
+}
+
+.qbc-configuration-tools .qbc-add-area-button {
+  margin-left: auto;
+}
+
+.qbc-area-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  padding: 14px 16px;
+  gap: 12px;
+}
+
+.qbc-area-toggle {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.qbc-area-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.qbc-area-actions {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(15, 23, 42, 0.05);
+}
+
+.qbc-area-actions .qbc-area-type-select {
+  width: auto;
+  flex: 0 1 220px;
+  min-width: 160px;
+  max-width: 230px;
+}
+
+.qbc-delete-button--area {
+  margin-left: auto;
+}
+
+/* Compact desktop / laptop alongside sidebar + summary */
+@media (max-width: 1360px) {
+  .qb-drafting-layout {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 20px;
+  }
+}
+
+/* Tablet & below: stack summary card, wrap general grid */
+@media (max-width: 1180px) {
+  .qb-drafting-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .qb-draft-summary {
+    position: static;
+  }
+
+  .qb-summary-lines {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 20px;
+  }
+
+  .qb-summary-lines > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid #eef2f7;
+    border-radius: 10px;
+    background: #f8fafc;
+  }
+}
+
+@media (max-width: 1023px) {
+  .quotation-builder-content {
+    padding: 4px 0 92px;
+  }
+
+  .qb-general-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+/* Mobile */
+@media (max-width: 639px) {
+  .quotation-builder-content {
+    padding: 0 0 88px;
+  }
+
+  .qb-page-header h1 {
+    font-size: 25px;
+  }
+
+  .qb-page-header > p {
+    font-size: 13.5px;
+  }
+
+  .qb-card,
+  .qbc-configuration {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .qb-card-header,
+  .qbc-configuration-header {
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+  }
+
+  .qbc-configuration-heading {
+    flex-basis: calc(100% - 56px);
+    min-width: 0;
+  }
+
+  .qb-date-discount-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .qbc-configuration-tools {
+    justify-content: space-between;
+  }
+
+  .qbc-configuration-tools .qbc-add-area-button {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .qb-summary-lines {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .qb-summary-lines > div {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .qbc-area-header {
+    padding: 12px;
+  }
+
+  .qbc-area-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+
+  .qbc-area-actions .qbc-area-type-select {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  .qbc-delete-button--area {
+    margin-left: 0;
+  }
+
+  .qb-sticky-action-bar {
+    padding: 10px 0 max(10px, env(safe-area-inset-bottom));
+    border-radius: 12px;
+  }
+
+  .qb-sticky-action-content {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 0 12px;
+  }
+
+  .qb-sticky-total {
+    order: -1;
+    flex: 1 0 100%;
+    justify-items: center;
+    padding-right: 0;
+    text-align: center;
+  }
+
+  .qb-cancel-button {
+    flex: 1 1 100px;
+    min-width: 0;
+    padding: 0 12px;
+  }
+
+  .qb-save-button {
+    flex: 2 1 150px;
+    min-width: 0;
+    padding: 0 14px;
+  }
+}
+
+@media (max-width: 479px) {
+  .qb-card,
+  .qbc-configuration {
+    padding: 14px;
+  }
+
+  .qb-type-radio-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qb-type-radio-group::before {
+    display: none;
+  }
+
+  .qb-type-card.is-selected {
+    background: var(--qb-brand-tint);
+  }
+
+  .qbc-area-actions {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .qbc-area-add-surface-button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}

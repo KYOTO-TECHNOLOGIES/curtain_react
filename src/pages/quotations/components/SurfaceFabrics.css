@@ -1,43 +1,49 @@
-.surface-fabrics { margin-top: 20px; padding-top: 18px; border-top: 1px solid #e4eaf1; }
-.surface-fabrics-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.surface-fabrics { margin-top: 16px; padding-top: 14px; border-top: 1px solid #e4eaf1; }
+.surface-fabrics-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .surface-fabrics-heading h3 { display: flex; align-items: center; gap: 8px; color: #233f61; font-size: 14px; font-weight: 700; }
 .surface-fabrics-heading h3 span { padding: 2px 7px; border-radius: 12px; background: #eaf1f8; color: #315f8e; font-size: 11px; }
-.surface-fabrics-heading p { margin-top: 4px; font-size: 12px; color: #64748b; }
-.surface-fabric-add { display: flex; align-items: center; gap: 5px; padding: 8px 10px; border: 1px solid #c8d9e9; border-radius: 9px; background: #fff; color: #2f5d8f; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.surface-fabrics-heading p { margin-top: 2px; font-size: 12px; color: #64748b; }
+.surface-fabric-add { display: flex; align-items: center; gap: 5px; padding: 7px 11px; border: 1px solid #c8d9e9; border-radius: 9px; background: #fff; color: #2f5d8f; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background 150ms ease, border-color 150ms ease; }
+.surface-fabric-add:hover:not(:disabled) { background: #f3f7fc; border-color: #9cb9d6; }
 .surface-fabric-add:disabled { opacity: .45; cursor: not-allowed; }
-.surface-fabrics-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
-.surface-fabric-card { min-width: 0; border: 1px solid #dce5ef; border-radius: 12px; padding: 12px; background: #fff; }
-.surface-fabric-title { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #334155; margin-bottom: 12px; }
-.surface-fabric-title > button { padding: 5px; border-radius: 6px; color: #a04444; }
+.surface-fabrics-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.surface-fabric-card { width: 100%; min-width: 0; border: 1px solid #dce5ef; border-radius: 12px; padding: 10px 14px; background: #fff; }
+.surface-fabric-title { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #334155; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #f1f5f9; }
+.surface-fabric-title > button { padding: 4px; border-radius: 6px; color: #a04444; cursor: pointer; transition: background 150ms ease; }
 .surface-fabric-title > button:hover { background: #fff1f2; }
-.surface-fabric-body { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+.surface-fabric-body { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 14px; }
 .surface-fabric-photo { display: flex; flex-direction: column; align-items: stretch; min-width: 0; }
-.surface-fabric-photo > a, .surface-fabric-photo-placeholder { width: 100%; height: 92px; border-radius: 8px; overflow: hidden; background: #f3f6fa; border: 1px solid #e3eaf2; }
+.surface-fabric-photo > a, .surface-fabric-photo-placeholder { width: 100%; height: 56px; border-radius: 8px; overflow: hidden; background: #f3f6fa; border: 1px solid #e3eaf2; }
 .surface-fabric-photo img { width: 100%; height: 100%; object-fit: cover; }
-.surface-fabric-photo-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: #91a1b5; font-size: 10px; }
-.surface-fabric-upload { position: relative; display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 30px; margin-top: 6px; border: 1px solid #d5e2ef; border-radius: 7px; color: #2f5d8f; font-size: 10px; font-weight: 600; cursor: pointer; overflow: hidden; }
+.surface-fabric-photo-placeholder { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; color: #91a1b5; font-size: 10.5px; }
+.surface-fabric-photo-placeholder svg { width: 15px; height: 15px; }
+.surface-fabric-upload { position: relative; display: flex; justify-content: center; align-items: center; gap: 4px; min-height: 26px; margin-top: 5px; padding: 0 6px; border: 1px solid #d5e2ef; border-radius: 7px; background: #f8fbff; color: #2f5d8f; font-size: 10.5px; font-weight: 600; cursor: pointer; overflow: hidden; transition: background 150ms ease, border-color 150ms ease; }
+.surface-fabric-upload:hover { background: #eef4fa; border-color: #b7cde3; }
 .surface-fabric-upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .surface-fabric-upload.is-busy { opacity: .6; }
-.surface-fabric-remove-photo { display: flex; justify-content: center; align-items: center; gap: 3px; margin-top: 5px; color: #9b4444; font-size: 10px; }
-.surface-fabric-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.surface-fabric-fields label { display: flex; flex-direction: column; gap: 5px; color: #475569; font-size: 11px; font-weight: 600; }
-.surface-fabric-fields .qbc-input { width: 100%; min-width: 0; font-size: 12px; padding: 8px 10px; }
-.surface-fabric-fields > span { color: #94a3b8; font-size: 10px; line-height: 1.5; }
+.surface-fabric-remove-photo { display: flex; justify-content: center; align-items: center; gap: 3px; margin-top: 4px; color: #9b4444; font-size: 10.5px; cursor: pointer; }
+.surface-fabric-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; align-items: start; min-width: 0; }
+.surface-fabric-fields label { display: flex; flex-direction: column; gap: 4px; color: #334155; font-size: 11.5px; font-weight: 600; min-width: 0; }
+.surface-fabric-fields .qbc-input { width: 100%; min-width: 0; min-height: 36px; height: 36px; font-size: 13px; padding: 6px 10px; }
+.surface-fabric-fields > span { grid-column: 1 / -1; color: #94a3b8; font-size: 10.5px; line-height: 1.3; }
 .surface-fabrics-error { padding: 8px 10px; margin-bottom: 10px; background: #fff1f2; color: #b42334; border-radius: 7px; font-size: 12px; }
-.surface-fabric-saved-card { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px; border: 1px solid #e0e7ef; border-radius: 10px; background: #fff; }
-.surface-fabric-saved-card .surface-fabric-photo > a, .surface-fabric-saved-card .surface-fabric-photo-placeholder { height: 80px; }
-.surface-fabric-saved-card > div:last-child { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.surface-fabric-saved-card { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid #e0e7ef; border-radius: 10px; background: #fff; }
+.surface-fabric-saved-card .surface-fabric-photo > a, .surface-fabric-saved-card .surface-fabric-photo-placeholder { height: 64px; }
+.surface-fabric-saved-card > div:last-child { display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
 .surface-fabric-saved-card strong { font-size: 13px; color: #263f60; }
 .surface-fabric-saved-card span { font-size: 11px; color: #64748b; }
 .surface-fabric-saved-card .surface-fabric-number { font-size: 10px; color: #8c9bb0; }
-@media (max-width: 400px) { .surface-fabric-body { grid-template-columns: 80px minmax(0, 1fr); gap: 10px; } .surface-fabrics-heading { align-items: flex-start; } .surface-fabrics-heading p { max-width: 160px; } }
+
+@media (max-width: 640px) {
+  .surface-fabric-fields { grid-template-columns: minmax(0, 1fr); }
+}
 
 @media (max-width: 480px) {
   .surface-fabrics-heading { flex-wrap: wrap; }
   .surface-fabrics-heading > div { flex: 1 1 160px; }
   .surface-fabrics-heading p { max-width: none; }
-  .surface-fabric-body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .surface-fabric-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .surface-fabric-body > .surface-fabric-photo { width: 120px; max-width: 100%; margin-inline: auto; }
-  .surface-fabric-upload { min-height: 34px; font-size: 11px; }
-  .surface-fabric-title > button { min-width: 32px; min-height: 32px; }
+  .surface-fabric-upload { min-height: 30px; font-size: 11px; }
+  .surface-fabric-title > button { min-width: 28px; min-height: 28px; }
 }
