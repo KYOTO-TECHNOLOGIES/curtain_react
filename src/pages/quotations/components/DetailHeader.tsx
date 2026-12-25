@@ -1,4 +1,4 @@
-import { ArrowLeft, Edit2, Save, X, Loader2 } from 'lucide-react';
+import { ArrowLeft, Edit2, Save, X, Loader2, Printer } from 'lucide-react';
 import CopyButton from './CopyButton';
 
 interface Props {
@@ -7,6 +7,7 @@ interface Props {
   project?: string;
   onBack: () => void;
   onEdit: () => void;
+  onPrint?: () => void;
   isEditing?: boolean;
   onSave?: () => void;
   onCancelEdit?: () => void;
@@ -19,6 +20,7 @@ export default function DetailHeader({
   project,
   onBack,
   onEdit,
+  onPrint,
   isEditing = false,
   onSave,
   onCancelEdit,
@@ -54,6 +56,9 @@ export default function DetailHeader({
       </div>
 
       <div className="flex items-center gap-2">
+        {!isEditing && onPrint && <button type="button" onClick={onPrint} className="qd-print-btn">
+          <Printer /><span>Print quotation</span>
+        </button>}
         {isEditing ? (
           <>
             {onCancelEdit && (

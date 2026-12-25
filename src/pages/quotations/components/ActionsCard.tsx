@@ -1,10 +1,11 @@
-import { Send, CheckCircle, XCircle, Trash2, Zap } from 'lucide-react';
+import { Send, CheckCircle, XCircle, Trash2, Zap, Printer } from 'lucide-react';
 import type { QuotationDetail } from '../../../api/quotations';
 
 interface Props {
   status?: string;
   quotation?: QuotationDetail | null;
   onSend?: () => void;
+  onPrint?: () => void;
   onCancel?: () => void;
   onAccept?: () => void;
   onDelete?: () => void;
@@ -16,6 +17,7 @@ export default function ActionsCard({
   status: propStatus,
   quotation,
   onSend,
+  onPrint,
   onCancel,
   onAccept,
   onDelete,
@@ -37,6 +39,9 @@ export default function ActionsCard({
       </div>
 
       <div className="flex flex-col gap-3">
+        {onPrint && <button type="button" onClick={onPrint} className="qd-print-btn qd-print-action">
+          <Printer /><span>Print / Save PDF</span>
+        </button>}
         {currentStatus === 'draft' && onSend && (
           <button
             type="button"

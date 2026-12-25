@@ -1,0 +1,66 @@
+.qd-print-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 15px; border: 1px solid #bfa36d; border-radius: 12px; background: #183f45; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s; }
+.qd-print-btn:hover { background: #25565d; }
+.qd-print-btn svg { width: 16px; height: 16px; }
+.qd-print-btn:focus-visible, .qp-dialog button:focus-visible, .qp-option input:focus-visible { outline: 3px solid #c7aa71; outline-offset: 3px; }
+.qd-print-action { width: 100%; min-height: 44px; }
+.qp-dialog { width: min(1240px, calc(100vw - 48px)); height: min(920px, calc(100dvh - 48px)); max-width: none; max-height: none; margin: auto; padding: 0; border: 1px solid #dce3e0; border-radius: 20px; background: #fff; color: #26444a; box-shadow: 0 32px 100px #0c272a55; overflow: hidden; }
+.qp-dialog::backdrop { background: #0a202acc; backdrop-filter: blur(5px); }
+.qp-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.qp-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 18px 22px; border-bottom: 1px solid #e5e9e7; background: #fff; flex-shrink: 0; }
+.qp-title-group, .qp-toolbar-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.qp-title-icon { display: grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; border: 1px solid #e6decf; border-radius: 12px; color: #987842; background: #faf7ef; }
+.qp-title-group h2 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.25px; }
+.qp-title-group p { margin: 3px 0 0; font-size: 11px; color: #81908d; }
+.qp-title-group p span { margin: 0 4px; color: #bfaa81; }
+.qp-print-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1px solid #183f45; border-radius: 10px; background: #183f45; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+.qp-print-button:hover { background: #28575e; }
+.qp-print-button:disabled { opacity: .55; cursor: wait; }
+.qp-close { display: grid; place-items: center; width: 35px; height: 35px; flex-shrink: 0; border: 1px solid #e4e9e6; border-radius: 9px; background: #fff; color: #7b8986; cursor: pointer; }
+.qp-close:hover { background: #f3f6f4; color: #183f45; }
+.qp-body { display: flex; flex: 1; min-height: 0; }
+.qp-settings { width: 232px; flex-shrink: 0; padding: 26px 22px; border-right: 1px solid #e3e9e5; overflow: auto; }
+.qp-settings-heading { color: #9b7b43; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
+.qp-settings-description { margin: 7px 0 25px; color: #85908e; font-size: 12px; line-height: 1.6; }
+.qp-options { display: flex; flex-direction: column; gap: 21px; }
+.qp-option { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.qp-option input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: #214b51; cursor: pointer; flex-shrink: 0; }
+.qp-option strong { display: block; font-size: 12px; font-weight: 600; }
+.qp-option small { display: block; color: #8b9593; font-size: 10px; line-height: 1.5; margin-top: 4px; }
+.qp-design-note { margin-top: 30px; padding-top: 22px; border-top: 1px solid #e9ece8; }
+.qp-palette { display: flex; gap: 6px; margin-bottom: 12px; }
+.qp-palette i { display: block; width: 22px; height: 22px; border-radius: 50%; border: 2px solid white; box-shadow: 0 0 0 1px #e3e6df; background: #183f45; }
+.qp-palette i:nth-child(2) { background: #c4a365; }
+.qp-palette i:nth-child(3) { background: #f4f1e9; }
+.qp-design-note > strong { font-size: 11px; font-weight: 600; }
+.qp-design-note p { margin: 6px 0 0; font-size: 11px; line-height: 1.65; color: #8b9593; }
+.qp-print-tip { display: flex; align-items: flex-start; gap: 8px; padding: 13px 11px; margin-top: 22px; border-radius: 9px; background: #f6f7f2; color: #7f8c86; }
+.qp-print-tip > svg { margin-top: 2px; flex-shrink: 0; color: #a38a58; }
+.qp-print-tip p { margin: 0; font-size: 10px; line-height: 1.7; }
+.qp-print-tip strong { color: #627567; font-weight: 600; }
+.qp-ready { display: flex; align-items: center; gap: 6px; margin-top: 17px; color: #628570; font-size: 10px; }
+.qp-ready-error { color: #ab4141; line-height: 1.6; }
+.qp-stage { flex: 1; min-width: 0; overflow: auto; padding: 24px 0; background: #e9eeeb; }
+.qp-paper-container { position: relative; margin: 0 auto; background: #fff; box-shadow: 0 8px 28px #1a373616, 0 0 0 1px #12372f0a; }
+.qp-frame { position: absolute; top: 0; left: 0; display: block; border: 0; background: #fff; transform-origin: top left; }
+@media (max-width: 760px) {
+  .qp-dialog { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .qp-toolbar { padding: 14px; flex-wrap: wrap; gap: 12px; }
+  .qp-title-icon { display: none; }
+  .qp-title-group h2 { font-size: 14px; }
+  .qp-toolbar-actions { gap: 8px; }
+  .qp-print-button { padding: 0 10px; min-height: 38px; font-size: 11px; gap: 6px; }
+  .qp-body { flex-direction: column; }
+  .qp-settings { width: 100%; padding: 15px 16px; overflow: visible; border-right: 0; border-bottom: 1px solid #e3e9e5; }
+  .qp-settings-heading, .qp-settings-description, .qp-design-note, .qp-print-tip { display: none; }
+  .qp-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+  .qp-option strong { font-size: 11px; }
+  .qp-option small { display: none; }
+  .qp-ready { margin-top: 12px; }
+  .qp-stage { padding: 16px 0; }
+}
+@media (max-width: 380px) {
+  .qp-title-group { width: calc(100% - 45px); }
+  .qp-toolbar-actions { width: 100%; justify-content: space-between; }
+  .qp-print-button { flex: 1; }
+  .qd-print-btn { padding: 0 11px; font-size: 12px; }
+}

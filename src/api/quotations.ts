@@ -107,6 +107,8 @@ export interface QuotationDetail {
   customer_name?: string;
   customer_phone?: string;
   customer_email?: string;
+  customer_company_name?: string;
+  customer_address?: string;
   appointment?: number | null;
   appointment_id?: string;
   status: 'draft' | 'pending' | 'sent' | 'accepted' | 'cancelled';

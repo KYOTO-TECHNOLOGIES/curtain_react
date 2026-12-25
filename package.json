@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test:pricing": "node --experimental-strip-types --test tests/quotationPricing.test.ts",
     "test:draft-ids": "node --experimental-strip-types --test tests/draftIds.test.ts",
-    "test:dropdowns": "node tests/dropdowns.browser.mjs"
+    "test:dropdowns": "node tests/dropdowns.browser.mjs",
+    "demo:quotation": "node demo/quotation/build.mjs",
+    "test:print": "node --experimental-strip-types tests/quotationPrint.browser.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.5.7",

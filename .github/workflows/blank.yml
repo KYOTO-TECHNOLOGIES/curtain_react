@@ -16,7 +16,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      BACKEND_REVISION: 6cc8bfe9733aec68fda459b94e5868beebb0d042
+      BACKEND_REVISION: eff2e1f5645cb279b08335834a8e34cd4e32f5ff
 
     steps:
       - name: Checkout code
@@ -39,10 +39,12 @@ jobs:
           npm run test:draft-ids
           npm run build
 
-      - name: Check dropdown selection workflows
+      - name: Check dropdown selection and quotation printing workflows
         run: |
           npx playwright install --with-deps chromium
           npm run test:dropdowns
+          npm run demo:quotation
+          npm run test:print
 
       - name: Deploy matching backend, migrate, and restart application
         uses: appleboy/ssh-action@v1.0.3

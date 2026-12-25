@@ -1,0 +1,14 @@
+* { box-sizing: border-box; }
+body { margin: 0; color: #26444a; background: #f4f3ee; font: 14px/1.5 Arial, Helvetica, sans-serif; }
+button, input { font: inherit; }
+.demo-home { max-width: 620px; margin: 9vh auto; padding: 32px; }
+.demo-eyebrow { font-size: 11px; color: #947746; letter-spacing: 2px; font-weight: bold; }
+.demo-home h1 { margin: 22px 0; font: 52px/1.12 Georgia, serif; color: #183f45; }
+.demo-home > p { max-width: 490px; color: #6b7b79; font-size: 15px; line-height: 1.8; }
+.demo-home dl { padding: 22px 0; margin: 20px 0; border-top: 1px solid #deded1; border-bottom: 1px solid #deded1; }
+.demo-home dl > div { display: flex; justify-content: space-between; gap: 15px; margin: 9px 0; }
+.demo-home dd { margin: 0; font-weight: bold; }
+.demo-home .demo-total { margin-top: 20px; font-size: 20px; }
+.demo-home > button { padding: 14px 22px; background: #183f45; color: white; border: 1px solid #183f45; border-radius: 10px; cursor: pointer; }
+.demo-home > small { display: block; margin-top: 20px; max-width: 440px; color: #76857d; font-size: 11px; }
+@media (max-width: 420px) { .demo-home h1 { font-size: 40px; } }

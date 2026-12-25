@@ -28,6 +28,7 @@ import Modal from '../../components/ui/Modal';
 import AddAreaModal from './components/AddAreaModal';
 import AddSurfaceModal from './components/AddSurfaceModal';
 import type { QuotationDetail, SurfaceSpec } from '../../api/quotations';
+import QuotationPrintPreview from './print/QuotationPrintPreview';
 
 export default function QuotationDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -38,6 +39,7 @@ export default function QuotationDetailPage() {
   const [isSaving, setSaving] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showSendModal, setShowSendModal] = useState(false);
+  const [showPrintPreview, setShowPrintPreview] = useState(false);
   const [sendVia, setSendVia] = useState('email');
   const [isProcessing, setIsProcessing] = useState(false);
   const [showAddAreaModal, setShowAddAreaModal] = useState(false);
@@ -504,6 +506,7 @@ export default function QuotationDetailPage() {
         project={Array.from(new Set(quotation.areas?.flatMap((area) => area.surfaces.map((surface) => surface.work_type_name).filter(Boolean)))).join(', ') || quotation.work_type_name}
         onBack={() => navigate('/quotations')}
         onEdit={() => navigate(`/quotations/${quotation.id}/edit`)}
+        onPrint={() => setShowPrintPreview(true)}
         isEditing={isEditing}
         onSave={handleSave}
         onCancelEdit={() => setIsEditing(false)}
@@ -672,6 +675,7 @@ export default function QuotationDetailPage() {
 
           <ActionsCard
             quotation={quotation}
+            onPrint={() => setShowPrintPreview(true)}
             onSend={() => setShowSendModal(true)}
             onCancel={handleCancel}
             onAccept={handleAccept}
@@ -709,6 +713,8 @@ export default function QuotationDetailPage() {
           </InfoCard>
         </div>
       </div>
+
+      {showPrintPreview && <QuotationPrintPreview quotation={quotation} onClose={() => setShowPrintPreview(false)} />}
 
       {/* Send Modal */}
       <AddAreaModal
